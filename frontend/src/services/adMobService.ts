@@ -68,7 +68,7 @@ export async function updateAdMobAudienceForAge(ageGroup?: string | null): Promi
       maxAdContentRating: maxRating,
       tagForChildDirectedTreatment: isChild,
       tagForUnderAgeOfConsent: isUnderAge,
-      testDeviceIdentifiers: ["EMULATOR"],
+      ...(isTestMode() ? { testDeviceIdentifiers: ["EMULATOR"] } : {}),
     });
   } catch (e) {
     console.log("[AdMob] Audience configuration notice:", e);
@@ -365,7 +365,7 @@ export function showDailyChallengeRewardedAd(onReward: () => void): Promise<bool
 
 /**
  * Rewarded Ad for Kingdom Journey Continue (+30 Seconds).
- * Uses existing rewarded unit: ca-app-pub-1850810324754301/4282329626
+ * Uses existing rewarded unit: ca-app-pub-1850810324754301/8605221933
  */
 export const showKingdomRewardedAd = showDailyChallengeRewardedAd;
 export const showRewardedAd = showDailyChallengeRewardedAd;

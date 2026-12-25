@@ -10,7 +10,7 @@ export default ({ config }: { config: ExpoConfig }): ExpoConfig => ({
       {
         androidAppId:
           process.env.EXPO_PUBLIC_ADMOB_ANDROID_APP_ID ||
-          "ca-app-pub-1850810324754301~7809613303",
+          "ca-app-pub-1850810324754301~8214319241",
         iosAppId:
           process.env.EXPO_PUBLIC_ADMOB_IOS_APP_ID ||
           "ca-app-pub-3940256099942544~1458002511",

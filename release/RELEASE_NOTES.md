@@ -1,5 +1,21 @@
 # FunGanit Release Notes
 
+## Version 1.0.8 (Version Code: 8)
+* **Application ID / Package Name:** `com.funganit.app`
+* **Bundle:** `FunGanit-v1.0.8-release.aab`
+* **Target Track:** Google Play Production
+* **Production Google AdMob Activation:**
+  - Switched release builds (`__DEV__ === false`) to automatically use **production** AdMob mode while keeping development (`__DEV__ === true`) and EAS `development`/`preview` profiles safely in **test** mode.
+  - Updated Android AdMob App ID and all ad unit IDs to match the official `FunGanit!` AdMob app:
+    - App ID: `ca-app-pub-1850810324754301~8214319241`
+    - Banner: `ca-app-pub-1850810324754301/6697931288`
+    - Interstitial: `ca-app-pub-1850810324754301/6170630287`
+    - Rewarded: `ca-app-pub-1850810324754301/8605221933`
+  - Gated `testDeviceIdentifiers: ["EMULATOR"]` strictly to test mode.
+  - Explicitly configured `EXPO_PUBLIC_ADMOB_MODE` in `frontend/eas.json` for `development`, `preview`, and `production` profiles.
+* **Permissions:** Strictly zero media or photo permissions. Zero broad storage permissions. Camera blocked.
+* **Preserved:** All core maths gameplay, offline storage, sound effects, and backend API connectivity.
+
 ## Version 1.0.7 (Version Code: 7)
 * **Application ID / Package Name:** `com.funganit.app`
 * **Bundle:** `FunGanit-v1.0.7-release.aab`

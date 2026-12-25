@@ -13,11 +13,11 @@
 
 // FunGanit Official Production AdMob IDs
 export const ADMOB_PRODUCTION_IDS = {
-  APP_ID: "ca-app-pub-1850810324754301~7809613303",
-  BANNER: "ca-app-pub-1850810324754301/6609110069",
-  REWARDED: "ca-app-pub-1850810324754301/4282329626", // Daily Challenge Rewarded
-  INTERSTITIAL: "ca-app-pub-1850810324754301/2731332390", // Midterm Interstitial
-  REWARDED_INTERSTITIAL: "ca-app-pub-1850810324754301/4282329626",
+  APP_ID: "ca-app-pub-1850810324754301~8214319241",
+  BANNER: "ca-app-pub-1850810324754301/6697931288",
+  REWARDED: "ca-app-pub-1850810324754301/8605221933", // Rewarded (Daily Challenge / Kingdom / Puzzles)
+  INTERSTITIAL: "ca-app-pub-1850810324754301/6170630287", // Midterm Interstitial
+  REWARDED_INTERSTITIAL: "ca-app-pub-1850810324754301/8605221933",
 } as const;
 
 // Official Google Mobile Ads Test IDs (Guaranteed safe for testing)
@@ -32,14 +32,25 @@ export const ADMOB_TEST_IDS = {
 /**
  * AdMob Operating Mode
  *
- * Set EXPO_PUBLIC_ADMOB_MODE="production" in environment or eas.json when ready for live ads.
- * Defaults to "test" so that internal-testing builds and local development never accidentally
- * request or click live production ads (preventing AdMob policy strikes).
+ * Automatically uses "test" in development (__DEV__) and "production" in release builds,
+ * preventing accidental live ad clicks during local development while guaranteeing Play Store
+ * / release bundles always serve real production ads.
+ *
+ * Can still be explicitly overridden with EXPO_PUBLIC_ADMOB_MODE="test" or "production"
+ * (for example, in eas.json build profiles for internal preview APKs).
  */
 export type AdMobMode = "test" | "production";
 
+function resolveAdMobMode(): AdMobMode {
+  const envMode = process.env.EXPO_PUBLIC_ADMOB_MODE;
+  if (envMode === "production" || envMode === "test") {
+    return envMode;
+  }
+  return typeof __DEV__ !== "undefined" && __DEV__ ? "test" : "production";
+}
+
 export const ADMOB_CONFIG = {
-  mode: (process.env.EXPO_PUBLIC_ADMOB_MODE === "production" ? "production" : "test") as AdMobMode,
+  mode: resolveAdMobMode(),
 
   // Minimum interval (in ms) between interstitial ad displays to prevent spam
   interstitialCooldownMs: 180_000, // 3 minutes

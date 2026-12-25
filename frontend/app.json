@@ -2,7 +2,7 @@
   "expo": {
     "name": "FunGanit",
     "slug": "mathblitz-60s",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "orientation": "portrait",
     "icon": "./assets/images/funganit-icon-512.png",
     "scheme": "mathblitz",
@@ -16,7 +16,7 @@
     },
     "android": {
       "package": "com.funganit.app",
-      "versionCode": 7,
+      "versionCode": 8,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/funganit-icon-512.png",
         "backgroundColor": "#FF6B35"
