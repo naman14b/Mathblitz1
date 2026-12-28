@@ -29,19 +29,24 @@ function NativeDailyChallengeVideo({ state, onAnimationEnd }: Props) {
     let mounted = true;
     async function preloadAssets() {
       try {
-        const [chaseAsset, winAsset, jailAsset] = await Asset.loadAsync([
-          CHASE_VIDEO,
-          WIN_VIDEO,
-          JAIL_VIDEO,
-        ]);
+        // Prioritize the chase video immediately so playback starts fast
+        const [chaseAsset] = await Asset.loadAsync([CHASE_VIDEO]);
+        if (mounted && chaseAsset) {
+          setResolvedSources((prev) => ({
+            ...prev,
+            chase: chaseAsset.localUri || chaseAsset.uri || CHASE_VIDEO,
+          }));
+        }
+        // Stage end-state videos lazily in the background
+        const [winAsset, jailAsset] = await Asset.loadAsync([WIN_VIDEO, JAIL_VIDEO]);
         if (mounted) {
-          setResolvedSources({
-            chase: chaseAsset?.localUri || chaseAsset?.uri || CHASE_VIDEO,
+          setResolvedSources((prev) => ({
+            ...prev,
             win: winAsset?.localUri || winAsset?.uri || WIN_VIDEO,
             jail: jailAsset?.localUri || jailAsset?.uri || JAIL_VIDEO,
-          });
+          }));
         }
-      } catch (err) {
+      } catch {
         // Fallback to numeric require IDs
       }
     }

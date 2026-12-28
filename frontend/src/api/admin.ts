@@ -8,12 +8,19 @@ const API_ROOT = backendUrl ? `${backendUrl.replace(/\/$/, "")}/api` : "";
 
 async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
   if (!API_ROOT) throw new Error("Admin service is unavailable");
-  const response = await fetch(`${API_ROOT}${path}`, {
-    ...options,
-    headers: { "Content-Type": "application/json", ...(token ? { "X-Admin-Token": token } : {}), ...(options.headers ?? {}) },
-  });
-  if (!response.ok) throw new Error((await response.json().catch(() => null))?.detail ?? "Request failed");
-  return response.json() as Promise<T>;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(`${API_ROOT}${path}`, {
+      ...options,
+      signal: options.signal ?? controller.signal,
+      headers: { "Content-Type": "application/json", ...(token ? { "X-Admin-Token": token } : {}), ...(options.headers ?? {}) },
+    });
+    if (!response.ok) throw new Error((await response.json().catch(() => null))?.detail ?? "Request failed");
+    return response.json() as Promise<T>;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function uploadImage(token: string, uri: string, name: string, type: string): Promise<UploadResult> {

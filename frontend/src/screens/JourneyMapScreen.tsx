@@ -5,13 +5,12 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
-  Image,
   StyleSheet,
   Text,
   View,
   Pressable,
-  useWindowDimensions,
 } from "react-native";
+import { Image as ExpoImage } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { JourneyLevelDef, PlayerJourneyState } from "../game/journey/types";
@@ -44,6 +43,7 @@ export function JourneyMapScreen({
   const [journeyState, setJourneyState] = useState<PlayerJourneyState | null>(() => getCachedJourneyState());
   const [showQuestDrawer, setShowQuestDrawer] = useState(false);
   const [showPortalLoader, setShowPortalLoader] = useState(true);
+  const hasShownInitialLoaderRef = useRef(false);
   const isReturningFromLevelRef = useRef(false);
 
   // Load state on focus/mount
@@ -52,11 +52,14 @@ export function JourneyMapScreen({
     setJourneyState(s);
   }, []);
 
-  const prevActiveRef = useRef(isActive);
+  const prevActiveRef = useRef(false);
   useEffect(() => {
     if (isActive && !prevActiveRef.current) {
-      if (!isReturningFromLevelRef.current) {
+      if (!hasShownInitialLoaderRef.current) {
+        hasShownInitialLoaderRef.current = true;
         setShowPortalLoader(true);
+      } else if (!isReturningFromLevelRef.current) {
+        setShowPortalLoader(false);
       }
       isReturningFromLevelRef.current = false;
       refreshState();
@@ -64,30 +67,31 @@ export function JourneyMapScreen({
     prevActiveRef.current = isActive;
   }, [isActive, refreshState]);
 
-  useEffect(() => {
-    if (isActive) {
-      refreshState();
-    }
-  }, [isActive, refreshState]);
-
   const currentLevelDef = journeyState ? getLevelDef(journeyState.currentLevel) : null;
   const currentWorld = journeyState ? getWorldForLevel(journeyState.currentLevel) : null;
 
-  const handleSelectLevel = (level: JourneyLevelDef) => {
-    isReturningFromLevelRef.current = true;
-    if (level.levelType === "speed_gate") {
-      onSpeedGate(level.speedGateId);
-    } else if (level.levelType === "daily_node") {
-      onDailyChallenge();
-    } else {
-      onPlayLevel(level.id);
-    }
-  };
+  const handleSelectLevel = useCallback(
+    (level: JourneyLevelDef) => {
+      isReturningFromLevelRef.current = true;
+      if (level.levelType === "speed_gate") {
+        onSpeedGate(level.speedGateId);
+      } else if (level.levelType === "daily_node") {
+        onDailyChallenge();
+      } else {
+        onPlayLevel(level.id);
+      }
+    },
+    [onSpeedGate, onDailyChallenge, onPlayLevel]
+  );
 
-  const handleBackHome = () => {
+  const handleBackHome = useCallback(() => {
     isReturningFromLevelRef.current = false;
     onBackHome();
-  };
+  }, [onBackHome]);
+
+  const handleLoaderComplete = useCallback(() => {
+    setShowPortalLoader(false);
+  }, []);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -144,16 +148,18 @@ export function JourneyMapScreen({
             journeyState={journeyState}
             playerAvatar={profile.avatar}
             playerName={profile.playerName}
+            isActive={isActive}
             onSelectLevel={handleSelectLevel}
           />
 
           {/* Bottom Floating Quick Continue Dock with Theme Preview */}
           <View style={[styles.bottomDock, { bottom: Math.max(insets.bottom, 10) + 70 }]}>
             <View style={styles.dockImageContainer}>
-              <Image
+              <ExpoImage
                 source={getLevelImage(currentLevelDef.id)}
                 style={styles.dockThumbnail}
-                resizeMode="cover"
+                contentFit="cover"
+                cachePolicy="memory-disk"
               />
             </View>
             <View style={styles.dockInfo}>
@@ -176,7 +182,7 @@ export function JourneyMapScreen({
 
       {/* Cinematic Portal Loading Screen */}
       {(showPortalLoader || !journeyState) && (
-        <KingdomLoadingScreen onComplete={() => setShowPortalLoader(false)} />
+        <KingdomLoadingScreen onComplete={handleLoaderComplete} />
       )}
     </View>
   );

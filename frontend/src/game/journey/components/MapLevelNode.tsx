@@ -1,47 +1,46 @@
 /**
- * FunGanit Kingdom - Ornate Compass Medallion Level Node Component
- * Modeled precisely on the golden/bronze ancient compass medallion style.
+ * FunGanit Kingdom - Lightweight Ornate Compass Medallion Level Node
+ * Uses pure native Views instead of 100 separate SVG trees for smooth 60 FPS scrolling.
  */
 
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import Svg, {
-  Circle,
-  Path,
-  G,
-  Defs,
-  LinearGradient,
-  RadialGradient,
-  Stop,
-  Rect,
-} from "react-native-svg";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withSequence,
   withTiming,
+  cancelAnimation,
   Easing,
 } from "react-native-reanimated";
 import { JourneyLevelDef, StarRating } from "../types";
-import { getWorldForLevel } from "../worlds";
 
 interface MapLevelNodeProps {
   level: JourneyLevelDef;
   isUnlocked: boolean;
   isCompleted: boolean;
   isCurrent: boolean;
+  isActive?: boolean;
   stars: StarRating;
   bestTime?: number;
   onPress: (level: JourneyLevelDef) => void;
-  x: number; // Percentage or absolute X (0 to 1)
+  x: number; // 0 to 1
   y: number; // Absolute Y
 }
 
-function ActiveBeaconRing({ size }: { size: number }) {
+const COMPASS_ANGLES = ["0deg", "45deg", "90deg", "135deg"] as const;
+
+function ActiveBeaconRing({ size, isActive }: { size: number; isActive: boolean }) {
   const pulseScale = useSharedValue(1);
+
   React.useEffect(() => {
+    if (!isActive) {
+      cancelAnimation(pulseScale);
+      pulseScale.value = 1;
+      return;
+    }
     pulseScale.value = withRepeat(
       withSequence(
         withTiming(1.12, { duration: 900, easing: Easing.inOut(Easing.ease) }),
@@ -50,7 +49,10 @@ function ActiveBeaconRing({ size }: { size: number }) {
       -1,
       true
     );
-  }, [pulseScale]);
+    return () => {
+      cancelAnimation(pulseScale);
+    };
+  }, [isActive, pulseScale]);
 
   const animatedPulse = useAnimatedStyle(() => ({
     transform: [{ scale: pulseScale.value }],
@@ -58,6 +60,7 @@ function ActiveBeaconRing({ size }: { size: number }) {
 
   return (
     <Animated.View
+      pointerEvents="none"
       style={[
         styles.beaconRing,
         {
@@ -77,17 +80,20 @@ export const MapLevelNode = React.memo(function MapLevelNode({
   isUnlocked,
   isCompleted,
   isCurrent,
+  isActive = true,
   stars,
-  bestTime,
   onPress,
   x,
   y,
 }: MapLevelNodeProps) {
-  const world = getWorldForLevel(level.id);
   const isBoss = level.levelType === "boss";
   const isSpeedGate = level.levelType === "speed_gate";
 
   const size = isBoss ? 80 : 70;
+  const innerSize = size - 14;
+  const ringBorderColor = isCurrent ? "#FDE68A" : isCompleted ? "#F59E0B" : "#B45309";
+  const dialBgColor = isCurrent ? "#2D2418" : isCompleted ? "#142033" : "#0F172A";
+  const accentColor = isCurrent ? "#FBBF24" : isCompleted ? "#F59E0B" : "#92400E";
 
   return (
     <View
@@ -101,134 +107,111 @@ export const MapLevelNode = React.memo(function MapLevelNode({
       ]}
     >
       {/* Active pulsating glowing beacon ring (only mounted on current level) */}
-      {isCurrent && <ActiveBeaconRing size={size} />}
+      {isCurrent && <ActiveBeaconRing size={size} isActive={isActive} />}
 
-      {/* Main Ornate Compass Medallion */}
+      {/* Main Ornate Compass Medallion (pure native Views — zero SVG overhead) */}
       <Pressable
         onPress={() => onPress(level)}
         disabled={!isUnlocked}
         style={({ pressed }) => [
           styles.nodePressable,
           { width: size, height: size },
-          pressed && { transform: [{ scale: 0.95 }] },
+          pressed && styles.nodePressed,
         ]}
       >
-        <Svg width={size} height={size} viewBox="0 0 100 100">
-          <Defs>
-            {/* Outer Bronze/Gold Metallic Rim Gradient */}
-            <LinearGradient id="bronzeRim" x1="0%" y1="0%" x2="100%" y2="100%">
-              <Stop offset="0%" stopColor="#FDE68A" />
-              <Stop offset="30%" stopColor="#D97706" />
-              <Stop offset="70%" stopColor="#78350F" />
-              <Stop offset="100%" stopColor="#F59E0B" />
-            </LinearGradient>
+        {/* 8 Compass Pointer Spikes via 4 rotated axis bars */}
+        <View style={styles.spikesLayer} pointerEvents="none">
+          {COMPASS_ANGLES.map((angle, idx) => (
+            <View
+              key={angle}
+              style={[
+                styles.spikeBar,
+                {
+                  width: size,
+                  height: idx % 2 === 0 ? 7 : 5,
+                  backgroundColor: ringBorderColor,
+                  opacity: idx % 2 === 0 ? 1 : 0.78,
+                  transform: [{ rotate: angle }],
+                },
+              ]}
+            />
+          ))}
+        </View>
 
-            {/* Inner Dial Midnight Gradient */}
-            <RadialGradient id="innerDial" cx="50%" cy="50%" r="50%">
-              <Stop offset="0%" stopColor="#1E293B" />
-              <Stop offset="75%" stopColor="#0F172A" />
-              <Stop offset="100%" stopColor="#090D16" />
-            </RadialGradient>
+        {/* Outer Bronze/Gold Metallic Ring */}
+        <View
+          style={[
+            styles.outerRing,
+            {
+              width: size - 10,
+              height: size - 10,
+              borderRadius: (size - 10) / 2,
+              borderColor: ringBorderColor,
+              backgroundColor: "#451A03",
+            },
+          ]}
+        >
+          {/* Inner Dark Engraved Dial */}
+          <View
+            style={[
+              styles.innerDial,
+              {
+                width: innerSize - 4,
+                height: innerSize - 4,
+                borderRadius: (innerSize - 4) / 2,
+                backgroundColor: dialBgColor,
+                borderColor: accentColor,
+              },
+            ]}
+          >
+            {/* Subtle Inner Engraved Ring */}
+            <View
+              pointerEvents="none"
+              style={[
+                styles.engravedRing,
+                {
+                  width: innerSize - 16,
+                  height: innerSize - 16,
+                  borderRadius: (innerSize - 16) / 2,
+                  borderColor: isCurrent
+                    ? "rgba(251, 191, 36, 0.45)"
+                    : "rgba(255, 255, 255, 0.14)",
+                },
+              ]}
+            />
 
-            {/* Active Gold Glowing Dial */}
-            <RadialGradient id="activeDial" cx="50%" cy="50%" r="50%">
-              <Stop offset="0%" stopColor="#3B2E1E" />
-              <Stop offset="80%" stopColor="#1E1B18" />
-              <Stop offset="100%" stopColor="#0F172A" />
-            </RadialGradient>
-          </Defs>
-
-          {/* 8 Compass Pointer Spikes / Star Points */}
-          <G fill={isCurrent ? "#FDE68A" : isCompleted ? "#F59E0B" : "#B45309"}>
-            {/* Top */}
-            <Path d="M 50,0 L 55,14 L 45,14 Z" />
-            {/* Bottom */}
-            <Path d="M 50,100 L 55,86 L 45,86 Z" />
-            {/* Left */}
-            <Path d="M 0,50 L 14,45 L 14,55 Z" />
-            {/* Right */}
-            <Path d="M 100,50 L 86,45 L 86,55 Z" />
-            {/* Diagonal Top-Right */}
-            <Path d="M 85,15 L 75,22 L 78,25 Z" />
-            {/* Diagonal Top-Left */}
-            <Path d="M 15,15 L 25,22 L 22,25 Z" />
-            {/* Diagonal Bottom-Right */}
-            <Path d="M 85,85 L 75,78 L 78,75 Z" />
-            {/* Diagonal Bottom-Left */}
-            <Path d="M 15,85 L 25,78 L 22,75 Z" />
-          </G>
-
-          {/* Outer Beveled Metallic Ring */}
-          <Circle
-            cx="50"
-            cy="50"
-            r="42"
-            fill="none"
-            stroke="url(#bronzeRim)"
-            strokeWidth="5"
-          />
-
-          {/* Inner Dark Dial with Engraved Compass Lines */}
-          <Circle
-            cx="50"
-            cy="50"
-            r="38"
-            fill={isCurrent ? "url(#activeDial)" : "url(#innerDial)"}
-            stroke={isCurrent ? "#FBBF24" : "#B45309"}
-            strokeWidth="1.5"
-          />
-
-          {/* Etched Compass Crosshairs */}
-          <Path
-            d="M 50,16 L 50,84 M 16,50 L 84,50"
-            stroke={isCurrent ? "rgba(245, 158, 11, 0.4)" : "rgba(255, 255, 255, 0.12)"}
-            strokeWidth="1"
-            strokeDasharray="2,3"
-          />
-
-          {/* Inner Engraved Accent Circle */}
-          <Circle
-            cx="50"
-            cy="50"
-            r="28"
-            fill="none"
-            stroke={isCurrent ? "rgba(245, 158, 11, 0.5)" : "rgba(255, 255, 255, 0.15)"}
-            strokeWidth="1"
-          />
-        </Svg>
-
-        {/* Center Node Icon & Level Number */}
-        <View style={styles.centerOverlay}>
-          {isBoss ? (
-            <View style={styles.contentCol}>
-              <Text style={styles.bossCrownIcon}>👑</Text>
-              <Text style={styles.bossLevelNumText}>{level.id}</Text>
-            </View>
-          ) : isSpeedGate ? (
-            <View style={styles.contentCol}>
-              <Ionicons name="flash" size={16} color="#FBBF24" />
-              <Text style={styles.nodeNumText}>{level.id}</Text>
-            </View>
-          ) : !isUnlocked ? (
-            <View style={styles.contentCol}>
-              <Ionicons name="lock-closed" size={16} color="#FDE68A" />
-              <Text style={styles.lockedNodeNumText}>{level.id}</Text>
-            </View>
-          ) : (
-            <View style={styles.contentCol}>
-              {isCompleted ? (
-                <Ionicons
-                  name="checkmark-circle"
-                  size={14}
-                  color="#10B981"
-                  style={{ marginBottom: -2 }}
-                />
-              ) : null}
-              <Text style={[styles.nodeNumText, isCurrent && styles.activeNodeNumText]}>
-                {level.id}
-              </Text>
-            </View>
-          )}
+            {/* Center Node Icon & Level Number */}
+            {isBoss ? (
+              <View style={styles.contentCol}>
+                <Text style={styles.bossCrownIcon}>👑</Text>
+                <Text style={styles.bossLevelNumText}>{level.id}</Text>
+              </View>
+            ) : isSpeedGate ? (
+              <View style={styles.contentCol}>
+                <Ionicons name="flash" size={16} color="#FBBF24" />
+                <Text style={styles.nodeNumText}>{level.id}</Text>
+              </View>
+            ) : !isUnlocked ? (
+              <View style={styles.contentCol}>
+                <Ionicons name="lock-closed" size={16} color="#FDE68A" />
+                <Text style={styles.lockedNodeNumText}>{level.id}</Text>
+              </View>
+            ) : (
+              <View style={styles.contentCol}>
+                {isCompleted ? (
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={13}
+                    color="#10B981"
+                    style={styles.checkIcon}
+                  />
+                ) : null}
+                <Text style={[styles.nodeNumText, isCurrent && styles.activeNodeNumText]}>
+                  {level.id}
+                </Text>
+              </View>
+            )}
+          </View>
         </View>
       </Pressable>
 
@@ -242,7 +225,7 @@ export const MapLevelNode = React.memo(function MapLevelNode({
         </Text>
       </View>
 
-      {/* 3 Stars Placed Lower Below the Circle and Title */}
+      {/* 3 Stars Placed Below the Circle and Title */}
       {isCompleted && (
         <View style={styles.starsRow}>
           {[1, 2, 3].map((starIndex) => (
@@ -278,14 +261,12 @@ const styles = StyleSheet.create({
   nodePressable: {
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.6,
-    shadowRadius: 8,
-    elevation: 8,
     zIndex: 2,
   },
-  centerOverlay: {
+  nodePressed: {
+    transform: [{ scale: 0.95 }],
+  },
+  spikesLayer: {
     position: "absolute",
     top: 0,
     left: 0,
@@ -294,9 +275,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  spikeBar: {
+    position: "absolute",
+    borderRadius: 2,
+  },
+  outerRing: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 3.5,
+  },
+  innerDial: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+  },
+  engravedRing: {
+    position: "absolute",
+    borderWidth: 1,
+    borderStyle: "dashed",
+  },
   contentCol: {
     alignItems: "center",
     justifyContent: "center",
+  },
+  checkIcon: {
+    marginBottom: -2,
   },
   bossCrownIcon: {
     fontSize: 16,
@@ -306,17 +309,11 @@ const styles = StyleSheet.create({
     color: "#FDE68A",
     fontSize: 13,
     fontWeight: "900",
-    textShadowColor: "rgba(0,0,0,0.9)",
-    textShadowOffset: { width: 0, height: 1.5 },
-    textShadowRadius: 3,
   },
   nodeNumText: {
     color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "900",
-    textShadowColor: "rgba(0,0,0,0.9)",
-    textShadowOffset: { width: 0, height: 1.5 },
-    textShadowRadius: 3,
   },
   activeNodeNumText: {
     color: "#FDE68A",
@@ -327,9 +324,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
     marginTop: 1,
-    textShadowColor: "rgba(0,0,0,0.8)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2,
   },
   titleBadge: {
     marginTop: 4,
@@ -340,11 +334,6 @@ const styles = StyleSheet.create({
     maxWidth: 104,
     borderWidth: 1,
     borderColor: "rgba(245, 158, 11, 0.4)",
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.4,
-    shadowRadius: 3,
-    elevation: 3,
     zIndex: 6,
   },
   titleBadgeLocked: {

@@ -18,17 +18,13 @@ const BG_NIGHT = require("@/assets/images/bg-night.jpg");
 // Pre-seeded particle configurations
 const PARTICLES_CONFIG = [
   { id: 0, symbol: "+", size: 36, xPct: 0.08, duration: 18000, delay: 0, color: "#4FC3F7" },
-  { id: 1, symbol: "×", size: 48, xPct: 0.22, duration: 22000, delay: 3000, color: "#81C784" },
-  { id: 2, symbol: "÷", size: 42, xPct: 0.40, duration: 20000, delay: 6000, color: "#FFCA28" },
-  { id: 3, symbol: "π", size: 52, xPct: 0.58, duration: 26000, delay: 1000, color: "#FF8A65" },
-  { id: 4, symbol: "√", size: 44, xPct: 0.75, duration: 21000, delay: 4000, color: "#BA68C8" },
-  { id: 5, symbol: "∑", size: 40, xPct: 0.88, duration: 24000, delay: 7000, color: "#F06292" },
-  { id: 6, symbol: "∞", size: 46, xPct: 0.15, duration: 25000, delay: 8000, color: "#64B5F6" },
-  { id: 7, symbol: "∆", size: 38, xPct: 0.33, duration: 19000, delay: 2000, color: "#81C784" },
-  { id: 8, symbol: "-", size: 50, xPct: 0.50, duration: 23000, delay: 5000, color: "#FFCA28" },
-  { id: 9, symbol: "7", size: 34, xPct: 0.68, duration: 27000, delay: 9000, color: "#BA68C8" },
-  { id: 10, symbol: "9", size: 42, xPct: 0.82, duration: 20000, delay: 3500, color: "#4FC3F7" },
-  { id: 11, symbol: "3", size: 36, xPct: 0.93, duration: 22000, delay: 6500, color: "#FF8A65" },
+  { id: 1, symbol: "×", size: 48, xPct: 0.24, duration: 22000, delay: 3000, color: "#81C784" },
+  { id: 2, symbol: "÷", size: 42, xPct: 0.42, duration: 20000, delay: 6000, color: "#FFCA28" },
+  { id: 3, symbol: "π", size: 52, xPct: 0.60, duration: 26000, delay: 1000, color: "#FF8A65" },
+  { id: 4, symbol: "√", size: 44, xPct: 0.78, duration: 21000, delay: 4000, color: "#BA68C8" },
+  { id: 5, symbol: "∑", size: 40, xPct: 0.90, duration: 24000, delay: 7000, color: "#F06292" },
+  { id: 6, symbol: "∞", size: 46, xPct: 0.16, duration: 25000, delay: 8000, color: "#64B5F6" },
+  { id: 7, symbol: "7", size: 34, xPct: 0.70, duration: 27000, delay: 9000, color: "#BA68C8" },
 ];
 
 const SmoothParticle = React.memo(({
@@ -159,6 +155,7 @@ export const SurrealBackground = React.memo(function SurrealBackground({
           source={isNight ? BG_NIGHT : BG_DAY}
           style={styles.artImage}
           resizeMode="contain"
+          fadeDuration={0}
         />
 
         {/* Subtle readability scrim over the artwork */}

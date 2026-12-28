@@ -36,6 +36,7 @@ import { AgeGroupId, AchievementId, ACHIEVEMENTS, AppSettings, AvatarId, AVATARS
 import { ThemeContext, getThemeColors, isNightTime, makeStyles, useTheme } from "@/src/theme";
 import { SurrealBackground } from "@/src/components/SurrealBackground";
 import { initAdMob, updateAdMobAudienceForAge } from "@/src/services/adMobService";
+import { preloadSounds } from "@/src/game/sounds";
 
 type Screen =
   | "splash"
@@ -166,6 +167,7 @@ const GAME_SCREENS = new Set<Screen>([
   "sudoku-game",
   "puzzle-game",
   "math-boss",
+  "journey-map",
   "journey-play",
 ]);
 
@@ -315,8 +317,9 @@ export default function Index() {
 
   useEffect(() => {
     let active = true;
-    initAdMob().catch(() => {});
-    loadJourneyState().catch(() => {});
+    initAdMob().catch(() => { });
+    preloadSounds();
+    loadJourneyState().catch(() => { });
     let splashTimer: ReturnType<typeof setTimeout> | null = null;
     loadProfile().then((saved) => {
       if (!active) return;
@@ -345,7 +348,7 @@ export default function Index() {
         avatar: saved.avatar,
       });
       if (saved.ageGroup) {
-        updateAdMobAudienceForAge(saved.ageGroup).catch(() => {});
+        updateAdMobAudienceForAge(saved.ageGroup).catch(() => { });
       }
       splashTimer = setTimeout(() => {
         if (!active) return;
@@ -354,7 +357,7 @@ export default function Index() {
         } else {
           setScreen(saved.hasOnboarded ? "home" : "age");
         }
-      }, 3000);
+      }, 600);
 
     });
     return () => {
@@ -377,7 +380,7 @@ export default function Index() {
   };
 
   const chooseAge = async (ageGroup: AgeGroupId) => {
-    updateAdMobAudienceForAge(ageGroup).catch(() => {});
+    updateAdMobAudienceForAge(ageGroup).catch(() => { });
     const next = { ...profile, hasOnboarded: true, ageGroup };
     setProfile(next); await saveProfile(next); setScreen("home");
   };
@@ -565,55 +568,53 @@ export default function Index() {
       </ThemeContext.Provider>
     );
   }
-  // All themed screens are wrapped in ThemeContext.Provider
+  // All themed screens are wrapped in ThemeContext.Provider (AppShell mounts PhoneScreenWrapper once)
   return (
     <ThemeContext.Provider value={themeContextValue}>
-      <PhoneScreenWrapper isNight={isNight} paused={GAME_SCREENS.has(screen)}>
-        <AppShell
-          screen={screen}
-          profile={profile}
-          result={result}
-          newBest={newBest}
-          challengeTier={challengeTier}
-          selectedSudokuDifficulty={selectedSudokuDifficulty}
-          selectedSudokuLevel={selectedSudokuLevel}
-          selectedMathsPuzzle={selectedMathsPuzzle}
-          selectedCoachConcept={selectedCoachConcept}
-          setSelectedCoachConcept={setSelectedCoachConcept}
-          setScreen={setScreen}
-          setProfile={setProfile}
-          setResult={setResult}
-          setNewBest={setNewBest}
-          setChallengeTier={setChallengeTier}
-          setSelectedSudokuDifficulty={setSelectedSudokuDifficulty}
-          setSelectedSudokuLevel={setSelectedSudokuLevel}
-          setSelectedMathsPuzzle={setSelectedMathsPuzzle}
-          selectedJourneyLevel={selectedJourneyLevel}
-          setSelectedJourneyLevel={setSelectedJourneyLevel}
-          startGame={startGame}
-          finishGame={finishGame}
-          finishChallenge={finishChallenge}
-          finishDailyChallenge={finishDailyChallenge}
-          openDailyChallenge={openDailyChallenge}
-          openLeaderboards={openLeaderboards}
-          updateSettings={updateSettings}
-          reset={reset}
-          openChallenge={openChallenge}
-          challengeRapidFire={challengeRapidFire}
-          setChallengeRapidFire={setChallengeRapidFire}
-          equipAchievementBadge={equipAchievementBadge}
-          equipPremiumBadge={equipPremiumBadge}
-          toggleEquipBadge={toggleEquipBadge}
-          purchasePremiumBadge={purchasePremiumBadge}
-          activateTheme={activateTheme}
-          purchaseTheme={purchaseTheme}
-          saveName={saveName}
-          changeAvatar={changeAvatar}
-          chooseAge={chooseAge}
-          processWinAndNavigate={processWinAndNavigate}
-          onMathBossComplete={handleMathBossComplete}
-        />
-      </PhoneScreenWrapper>
+      <AppShell
+        screen={screen}
+        profile={profile}
+        result={result}
+        newBest={newBest}
+        challengeTier={challengeTier}
+        selectedSudokuDifficulty={selectedSudokuDifficulty}
+        selectedSudokuLevel={selectedSudokuLevel}
+        selectedMathsPuzzle={selectedMathsPuzzle}
+        selectedCoachConcept={selectedCoachConcept}
+        setSelectedCoachConcept={setSelectedCoachConcept}
+        setScreen={setScreen}
+        setProfile={setProfile}
+        setResult={setResult}
+        setNewBest={setNewBest}
+        setChallengeTier={setChallengeTier}
+        setSelectedSudokuDifficulty={setSelectedSudokuDifficulty}
+        setSelectedSudokuLevel={setSelectedSudokuLevel}
+        setSelectedMathsPuzzle={setSelectedMathsPuzzle}
+        selectedJourneyLevel={selectedJourneyLevel}
+        setSelectedJourneyLevel={setSelectedJourneyLevel}
+        startGame={startGame}
+        finishGame={finishGame}
+        finishChallenge={finishChallenge}
+        finishDailyChallenge={finishDailyChallenge}
+        openDailyChallenge={openDailyChallenge}
+        openLeaderboards={openLeaderboards}
+        updateSettings={updateSettings}
+        reset={reset}
+        openChallenge={openChallenge}
+        challengeRapidFire={challengeRapidFire}
+        setChallengeRapidFire={setChallengeRapidFire}
+        equipAchievementBadge={equipAchievementBadge}
+        equipPremiumBadge={equipPremiumBadge}
+        toggleEquipBadge={toggleEquipBadge}
+        purchasePremiumBadge={purchasePremiumBadge}
+        activateTheme={activateTheme}
+        purchaseTheme={purchaseTheme}
+        saveName={saveName}
+        changeAvatar={changeAvatar}
+        chooseAge={chooseAge}
+        processWinAndNavigate={processWinAndNavigate}
+        onMathBossComplete={handleMathBossComplete}
+      />
     </ThemeContext.Provider>
   );
 }
@@ -690,16 +691,16 @@ function AppShell({
     screen === "journey-map" || screen === "journey-play"
       ? "journey"
       : screen === "ai-coach"
-      ? "ai-coach"
-      : screen === "sudoku-hub"
-      ? "sudoku-hub"
-      : screen === "puzzles-hub"
-      ? "puzzles-hub"
-      : screen === "leaderboards"
-      ? "leaderboards"
-      : screen === "achievements" || screen === "theme-store"
-      ? "achievements"
-      : "home";
+        ? "ai-coach"
+        : screen === "sudoku-hub"
+          ? "sudoku-hub"
+          : screen === "puzzles-hub"
+            ? "puzzles-hub"
+            : screen === "leaderboards"
+              ? "leaderboards"
+              : screen === "achievements" || screen === "theme-store"
+                ? "achievements"
+                : "home";
 
   const [visitedTabs, setVisitedTabs] = useState<Record<string, boolean>>({ home: true });
 
@@ -732,6 +733,7 @@ function AppShell({
         <View style={[{ flex: 1 }, screen !== "home" && { display: "none" }]}>
           <Home
             profile={profile}
+            isActive={screen === "home"}
             onPlay={startGame}
             onJourney={() => setScreen("journey-map")}
             onSettings={() => setScreen("settings")}
@@ -1135,4 +1137,4 @@ function AppShell({
       )}
     </PhoneScreenWrapper>
   );
-}
+}

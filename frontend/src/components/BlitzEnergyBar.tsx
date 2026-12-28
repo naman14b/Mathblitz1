@@ -7,6 +7,7 @@ import Animated, {
   withSequence,
   withTiming,
   withRepeat,
+  cancelAnimation,
 } from "react-native-reanimated";
 import { useTheme } from "@/src/theme";
 import { Ionicons } from "@expo/vector-icons";
@@ -40,9 +41,15 @@ export function BlitzEnergyBar({ energy, isBlitzMode }: BlitzEnergyBarProps) {
         true
       );
     } else {
+      cancelAnimation(scale);
+      cancelAnimation(opacity);
       scale.value = withSpring(1);
       opacity.value = withSpring(1);
     }
+    return () => {
+      cancelAnimation(scale);
+      cancelAnimation(opacity);
+    };
   }, [isBlitzMode, scale, opacity]);
 
   const animatedProgressStyle = useAnimatedStyle(() => {

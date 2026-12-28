@@ -5,7 +5,6 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
-  Image,
   StyleSheet,
   Text,
   View,
@@ -13,6 +12,7 @@ import {
   Modal,
   ActivityIndicator,
 } from "react-native";
+import { Image as ExpoImage } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
@@ -389,10 +389,11 @@ export function JourneyPlayScreen({
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       {/* Level Theme Artwork Background */}
-      <Image
+      <ExpoImage
         source={levelThemeImage}
         style={styles.backgroundImage}
-        resizeMode="cover"
+        contentFit="cover"
+        cachePolicy="memory-disk"
       />
       <View style={styles.darkBackdropOverlay} />
 

@@ -14,6 +14,7 @@ import Animated, {
   withSequence,
   withSpring,
   withTiming,
+  cancelAnimation,
   Easing,
   runOnJS,
 } from "react-native-reanimated";
@@ -27,6 +28,7 @@ interface PlayerCharacterTokenProps {
   containerWidth: number;
   onMovementComplete?: () => void;
   isMoving?: boolean;
+  isActive?: boolean;
 }
 
 export function PlayerCharacterToken({
@@ -37,6 +39,7 @@ export function PlayerCharacterToken({
   containerWidth,
   onMovementComplete,
   isMoving = false,
+  isActive = true,
 }: PlayerCharacterTokenProps) {
   // Find avatar metadata
   const avatarDef = AVATARS.find((a) => a.id === avatarId) || AVATARS[0];
@@ -85,19 +88,25 @@ export function PlayerCharacterToken({
     }
   }, [targetX, targetY, containerWidth]);
 
-  // Idle breathing animation when stationary
+  // Idle breathing animation when stationary & active
   useEffect(() => {
-    if (!isMoving) {
-      hopY.value = withRepeat(
-        withSequence(
-          withTiming(-4, { duration: 1200, easing: Easing.inOut(Easing.sin) }),
-          withTiming(0, { duration: 1200, easing: Easing.inOut(Easing.sin) })
-        ),
-        -1,
-        true
-      );
+    if (!isActive || isMoving) {
+      cancelAnimation(hopY);
+      if (!isActive) hopY.value = 0;
+      return;
     }
-  }, [isMoving]);
+    hopY.value = withRepeat(
+      withSequence(
+        withTiming(-4, { duration: 1200, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 1200, easing: Easing.inOut(Easing.sin) })
+      ),
+      -1,
+      true
+    );
+    return () => {
+      cancelAnimation(hopY);
+    };
+  }, [isActive, isMoving, hopY]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [

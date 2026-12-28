@@ -35,42 +35,57 @@ async function ensureReady(): Promise<void> {
   return readyPromise;
 }
 
+/**
+ * Pre-warm all game audio players at startup so the very first answer tap
+ * has zero initialization lag.
+ */
+export function preloadSounds(): void {
+  ensureReady().catch(() => {});
+}
+
+function triggerPlayer(key: SoundKey): void {
+  const player = players[key];
+  if (!player) return;
+
+  try {
+    if (player.currentTime > 0) {
+      if (seeking[key]) return; // Seek already in progress for this key
+      seeking[key] = true;
+      player
+        .seekTo(0)
+        .then(() => {
+          seeking[key] = false;
+          try {
+            if (players[key] === player) {
+              player.play();
+            }
+          } catch {}
+        })
+        .catch(() => {
+          seeking[key] = false;
+          try {
+            if (players[key] === player) {
+              player.play();
+            }
+          } catch {}
+        });
+      return;
+    }
+    player.play();
+  } catch {
+    // Non-fatal playback error
+  }
+}
+
 export function playSound(key: SoundKey, enabled: boolean = true): void {
   if (!enabled) return;
+  // Synchronous fast-path once preloaded (zero microtask latency)
+  if (ready) {
+    triggerPlayer(key);
+    return;
+  }
   ensureReady()
-    .then(() => {
-      const player = players[key];
-      if (!player) return;
-
-      try {
-        if (player.currentTime > 0) {
-          if (seeking[key]) return; // Seek already in progress for this key
-          seeking[key] = true;
-          player
-            .seekTo(0)
-            .then(() => {
-              seeking[key] = false;
-              try {
-                if (players[key] === player) {
-                  player.play();
-                }
-              } catch {}
-            })
-            .catch(() => {
-              seeking[key] = false;
-              try {
-                if (players[key] === player) {
-                  player.play();
-                }
-              } catch {}
-            });
-          return;
-        }
-        player.play();
-      } catch {
-        // Non-fatal playback error
-      }
-    })
+    .then(() => triggerPlayer(key))
     .catch(() => {});
 }
 

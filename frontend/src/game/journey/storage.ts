@@ -63,6 +63,18 @@ export function setCachedJourneyState(state: PlayerJourneyState): void {
 }
 
 export async function loadJourneyState(): Promise<PlayerJourneyState> {
+  const today = getTodayDateStr();
+  const thisMonday = getMondayDateStr();
+
+  // Fast-path: return cached in-memory state when still valid for today & this week
+  if (
+    inMemoryJourneyState &&
+    inMemoryJourneyState.dailyJourney?.date === today &&
+    inMemoryJourneyState.weeklyJourney?.weekStartDate === thisMonday
+  ) {
+    return inMemoryJourneyState;
+  }
+
   try {
     const raw = await AsyncStorage.getItem(JOURNEY_STATE_STORAGE_KEY);
     if (!raw) {
@@ -73,7 +85,6 @@ export async function loadJourneyState(): Promise<PlayerJourneyState> {
     const state: PlayerJourneyState = JSON.parse(raw);
 
     // Refresh daily quest if date changed
-    const today = getTodayDateStr();
     if (state.dailyJourney.date !== today) {
       const yesterday = new Date(Date.now() - 86400000).toISOString().split("T")[0];
       const streakKept = state.dailyJourney.lastQualifyingDate === yesterday;
@@ -92,7 +103,6 @@ export async function loadJourneyState(): Promise<PlayerJourneyState> {
     }
 
     // Refresh weekly quest if monday date changed
-    const thisMonday = getMondayDateStr();
     if (state.weeklyJourney.weekStartDate !== thisMonday) {
       state.weeklyJourney = {
         weekStartDate: thisMonday,
@@ -351,9 +361,12 @@ export async function syncPendingJourneySubmissions(backendUrl?: string): Promis
 
   const successfulIds: string[] = [];
   for (const item of pending) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
     try {
       const res = await fetch(`${url}/api/journey/submit-level`, {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           submission_id: item.submissionId,
@@ -374,6 +387,8 @@ export async function syncPendingJourneySubmissions(backendUrl?: string): Promis
     } catch {
       // Network failure or timeout - keep in queue for next sync opportunity
       break;
+    } finally {
+      clearTimeout(timeout);
     }
   }
   if (successfulIds.length > 0) {

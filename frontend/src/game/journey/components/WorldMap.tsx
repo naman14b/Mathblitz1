@@ -1,11 +1,11 @@
 /**
- * FunGanit Kingdom - Scrollable World Map Canvas
- * Features an ancient 3D golden cobblestone viaduct bridge path,
- * ornate compass medallion level nodes matching the fantasy adventure design,
+ * FunGanit Kingdom - Scrollable World Map Canvas (Viewport-Windowed)
+ * Features an ancient golden cobblestone viaduct bridge path,
+ * lightweight native compass medallion level nodes,
  * and seamless dual-chapter support (Chapter 1: Levels 1–100, Chapter 2: Levels 101–200).
  */
 
-import React, { useRef, useEffect, useMemo, useState } from "react";
+import React, { useRef, useEffect, useMemo, useState, useCallback } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -13,14 +13,14 @@ import {
   View,
   Pressable,
   useWindowDimensions,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from "react-native";
 import { Image as ExpoImage } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, {
-  Path as SvgPath,
-} from "react-native-svg";
-import { JourneyLevelDef, PlayerJourneyState, WorldDef } from "../types";
-import { WORLDS, CURATED_LEVELS, ALL_LEVELS, getWorldForLevel } from "../worlds";
+import Svg, { Path as SvgPath } from "react-native-svg";
+import { JourneyLevelDef, PlayerJourneyState } from "../types";
+import { WORLDS, CURATED_LEVELS, ALL_LEVELS } from "../worlds";
 import { MapLevelNode } from "./MapLevelNode";
 import { PlayerCharacterToken } from "./PlayerCharacterToken";
 import { AvatarId } from "@/src/game/types";
@@ -30,6 +30,7 @@ interface WorldMapProps {
   journeyState: PlayerJourneyState;
   playerAvatar?: AvatarId;
   playerName?: string;
+  isActive?: boolean;
   onSelectLevel: (level: JourneyLevelDef) => void;
   animatingLevelTransition?: boolean;
   onCharacterMoveComplete?: () => void;
@@ -39,6 +40,8 @@ const NODE_VERTICAL_SPACING = 120;
 const WORLD_GATEWAY_GAP = 230; // Dedicated clearance for World Gateway Heading
 const MAP_PADDING_TOP = 80;
 const MAP_PADDING_BOTTOM = 280; // Clearance for floating continue dock and bottom nav bar
+const SCROLL_BUCKET_PX = 400; // Quantize scroll updates to prevent per-pixel React re-renders
+const VIEWPORT_BUFFER_PX = 1600; // Generous buffer above & below screen for seamless scrolling
 
 const WORLD_EMOJIS: Record<string, string> = {
   number_forest: "🌲",
@@ -54,16 +57,101 @@ const WORLD_EMOJIS: Record<string, string> = {
   infinite_cosmos: "🌌",
 };
 
+const WORLD_DECORS: Record<string, Array<{ icon: string; top: number; left?: number; right?: number }>> = {
+  number_forest: [
+    { icon: "🌲", top: 120, left: 20 },
+    { icon: "✨", top: 300, right: 30 },
+    { icon: "🪵", top: 600, left: 35 },
+    { icon: "🌲", top: 900, right: 25 },
+    { icon: "🍄", top: 1300, left: 25 },
+    { icon: "✨", top: 1700, right: 30 },
+    { icon: "🌲", top: 2100, left: 20 },
+  ],
+  fraction_valley: [
+    { icon: "💎", top: 120, right: 25 },
+    { icon: "🌊", top: 350, left: 30 },
+    { icon: "🔮", top: 700, right: 35 },
+    { icon: "💎", top: 1100, left: 20 },
+    { icon: "🌊", top: 1500, right: 30 },
+    { icon: "🔮", top: 1900, left: 25 },
+  ],
+  percentage_city: [
+    { icon: "🏙️", top: 120, left: 25 },
+    { icon: "🪙", top: 380, right: 30 },
+    { icon: "⚡", top: 750, left: 35 },
+    { icon: "🏬", top: 1200, right: 20 },
+    { icon: "🪙", top: 1650, left: 30 },
+    { icon: "🏙️", top: 2050, right: 25 },
+  ],
+  algebra_mountain: [
+    { icon: "⛰️", top: 120, right: 30 },
+    { icon: "☁️", top: 360, left: 20 },
+    { icon: "🏛️", top: 720, right: 35 },
+    { icon: "⛰️", top: 1150, left: 30 },
+    { icon: "☁️", top: 1600, right: 25 },
+    { icon: "🏛️", top: 2000, left: 35 },
+  ],
+  geometry_castle: [
+    { icon: "🏰", top: 120, left: 30 },
+    { icon: "📐", top: 400, right: 25 },
+    { icon: "🛡️", top: 800, left: 20 },
+    { icon: "🏰", top: 1250, right: 35 },
+    { icon: "⚔️", top: 1700, left: 25 },
+    { icon: "👑", top: 2100, right: 30 },
+  ],
+  crystal_matrix: [
+    { icon: "🔮", top: 120, left: 25 },
+    { icon: "⚡", top: 400, right: 30 },
+    { icon: "💠", top: 850, left: 30 },
+    { icon: "🔮", top: 1300, right: 25 },
+    { icon: "💎", top: 1750, left: 20 },
+    { icon: "⚡", top: 2100, right: 35 },
+  ],
+  proportion_canyon: [
+    { icon: "⚖️", top: 120, right: 30 },
+    { icon: "🌊", top: 400, left: 25 },
+    { icon: "⛰️", top: 850, right: 25 },
+    { icon: "⚖️", top: 1300, left: 30 },
+    { icon: "🕊️", top: 1750, right: 35 },
+    { icon: "🌊", top: 2100, left: 25 },
+  ],
+  merchant_citadel: [
+    { icon: "💰", top: 120, left: 30 },
+    { icon: "🪙", top: 400, right: 25 },
+    { icon: "🏛️", top: 850, left: 20 },
+    { icon: "💰", top: 1300, right: 35 },
+    { icon: "🏬", top: 1750, left: 25 },
+    { icon: "🪙", top: 2100, right: 30 },
+  ],
+  master_spire: [
+    { icon: "⏳", top: 120, right: 25 },
+    { icon: "🌌", top: 400, left: 30 },
+    { icon: "🌀", top: 850, right: 35 },
+    { icon: "⏳", top: 1300, left: 20 },
+    { icon: "⚡", top: 1750, right: 30 },
+    { icon: "🌌", top: 2100, left: 25 },
+  ],
+  infinity_sanctum: [
+    { icon: "👑", top: 120, left: 25 },
+    { icon: "🌌", top: 400, right: 30 },
+    { icon: "✨", top: 850, left: 35 },
+    { icon: "🪐", top: 1300, right: 20 },
+    { icon: "👑", top: 1750, left: 30 },
+    { icon: "✨", top: 2100, right: 25 },
+  ],
+};
+
 export function WorldMap({
   journeyState,
   playerAvatar,
   playerName,
+  isActive = true,
   onSelectLevel,
   animatingLevelTransition = false,
   onCharacterMoveComplete,
 }: WorldMapProps) {
-  const { width: windowWidth } = useWindowDimensions();
-  const [containerWidth, setContainerWidth] = useState<number>(0);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const [containerWidth, setContainerWidth] = useState<number>(() => Math.min(windowWidth, 540));
   const mapWidth = containerWidth > 0 ? containerWidth : Math.min(windowWidth, 540);
   const scrollViewRef = useRef<ScrollView>(null);
 
@@ -78,7 +166,7 @@ export function WorldMap({
     if (journeyState.currentLevel > 100 && selectedChapter !== 2) {
       setSelectedChapter(2);
     }
-  }, [journeyState.currentLevel]);
+  }, [journeyState.currentLevel, selectedChapter]);
 
   const activeWorlds = useMemo(() => {
     return selectedChapter === 1
@@ -101,7 +189,6 @@ export function WorldMap({
       { bannerY: number; topY: number; bottomY: number; height: number }
     >();
 
-    // Calculate Y positions from highest world down to lowest world of this chapter
     const sortedWorlds = [...activeWorlds].sort((a, b) => b.worldNumber - a.worldNumber);
     let currentY = MAP_PADDING_TOP + 30;
 
@@ -109,14 +196,11 @@ export function WorldMap({
       const startLevel = world.levelsRange[0];
       const endLevel = world.levelsRange[1];
 
-      // World Gateway Heading is placed here centered inside dedicated gap
       const bannerY = currentY + (WORLD_GATEWAY_GAP - 90) / 2;
       const worldTopY = currentY;
       currentY += WORLD_GATEWAY_GAP;
 
-      // Place levels of this world from highest (endLevel) down to lowest (startLevel)
       for (let lvl = endLevel; lvl >= startLevel; lvl--) {
-        // Winding S-curve horizontal position (0.22 to 0.78)
         const x = 0.5 + 0.28 * Math.sin(lvl * 0.72);
         levelPosMap.set(lvl, { x, y: currentY });
         currentY += NODE_VERTICAL_SPACING;
@@ -159,8 +243,38 @@ export function WorldMap({
     };
   }, [levelPositions, targetLevelId, totalMapHeight]);
 
+  // Quantized scroll Y for lightweight viewport windowing (avoids mounting 100 off-screen items at once)
+  const [scrollBucketY, setScrollBucketY] = useState<number>(() =>
+    Math.floor(initialOffset.y / SCROLL_BUCKET_PX) * SCROLL_BUCKET_PX
+  );
+
+  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    const bucket = Math.floor(Math.max(0, y) / SCROLL_BUCKET_PX) * SCROLL_BUCKET_PX;
+    setScrollBucketY((prev) => (prev === bucket ? prev : bucket));
+  }, []);
+
   const prevLevelRef = useRef(journeyState.currentLevel);
   const prevChapterRef = useRef(selectedChapter);
+  const hasPerformedInitialScrollRef = useRef(false);
+
+  // Android ScrollView ignores contentOffset on mount — jump once after layout
+  const handleContainerLayout = useCallback(
+    (e: { nativeEvent: { layout: { width: number } } }) => {
+      const w = Math.round(e.nativeEvent.layout.width);
+      if (w > 0 && Math.abs(w - containerWidth) > 2) {
+        setContainerWidth(w);
+      }
+      if (!hasPerformedInitialScrollRef.current && scrollViewRef.current) {
+        hasPerformedInitialScrollRef.current = true;
+        scrollViewRef.current.scrollTo({
+          y: initialOffset.y,
+          animated: false,
+        });
+      }
+    },
+    [containerWidth, initialOffset.y]
+  );
 
   // Smooth scroll on level advancement or chapter change
   useEffect(() => {
@@ -169,15 +283,20 @@ export function WorldMap({
       prevChapterRef.current = selectedChapter;
       const pos = levelPositions.get(targetLevelId);
       if (pos && scrollViewRef.current) {
+        const nextY = Math.max(0, pos.y - 320);
+        setScrollBucketY(Math.floor(nextY / SCROLL_BUCKET_PX) * SCROLL_BUCKET_PX);
         scrollViewRef.current.scrollTo({
-          y: Math.max(0, pos.y - 320),
+          y: nextY,
           animated: true,
         });
       }
     }
   }, [journeyState.currentLevel, levelPositions, selectedChapter, targetLevelId]);
 
-  // Generate GPU-optimized per-world SVG Bezier paths that connect continuously across kingdoms
+  const minVisibleY = scrollBucketY - VIEWPORT_BUFFER_PX;
+  const maxVisibleY = scrollBucketY + windowHeight + VIEWPORT_BUFFER_PX;
+
+  // Generate streamlined per-world SVG Bezier paths (3 layers instead of 6 for smoother rendering)
   const worldViaductSegments = useMemo(() => {
     const segments: Array<{ worldId: string; topY: number; height: number; d: string }> = [];
     const maxChapterLevel = selectedChapter === 1 ? 100 : 200;
@@ -185,7 +304,6 @@ export function WorldMap({
     for (const world of activeWorlds) {
       const startLevel = world.levelsRange[0];
       const endLevel = world.levelsRange[1];
-      // Max level extends to next world's first level within this chapter
       const maxLevel = endLevel < maxChapterLevel ? endLevel + 1 : endLevel;
 
       let minY = Infinity;
@@ -202,7 +320,7 @@ export function WorldMap({
       if (minY === Infinity || maxY === -Infinity) continue;
 
       const segmentTopY = Math.max(0, minY - 30);
-      const segmentHeight = (maxY - minY) + 140;
+      const segmentHeight = maxY - minY + 140;
 
       let d = "";
       for (let lvl = startLevel; lvl < maxLevel; lvl++) {
@@ -238,15 +356,40 @@ export function WorldMap({
     return segments;
   }, [activeWorlds, levelPositions, mapWidth, selectedChapter]);
 
+  // Filter worlds, viaducts, and level nodes to active viewport window
+  const visibleWorlds = useMemo(
+    () =>
+      activeWorlds.filter((world) => {
+        const layout = worldLayouts.get(world.id);
+        if (!layout) return false;
+        return layout.bottomY >= minVisibleY && layout.topY <= maxVisibleY;
+      }),
+    [activeWorlds, worldLayouts, minVisibleY, maxVisibleY]
+  );
+
+  const visibleViaducts = useMemo(
+    () =>
+      worldViaductSegments.filter((seg) => {
+        if (!seg.d) return false;
+        return seg.topY + seg.height >= minVisibleY && seg.topY <= maxVisibleY;
+      }),
+    [worldViaductSegments, minVisibleY, maxVisibleY]
+  );
+
+  const visibleLevels = useMemo(
+    () =>
+      activeLevels.filter((level) => {
+        const pos = levelPositions.get(level.id);
+        if (!pos) return false;
+        return pos.y >= minVisibleY && pos.y <= maxVisibleY;
+      }),
+    [activeLevels, levelPositions, minVisibleY, maxVisibleY]
+  );
+
   return (
     <View
       style={styles.wrapper}
-      onLayout={(e) => {
-        const w = Math.round(e.nativeEvent.layout.width);
-        if (w > 0 && Math.abs(w - containerWidth) > 1) {
-          setContainerWidth(w);
-        }
-      }}
+      onLayout={handleContainerLayout}
     >
       {/* Chapter Selection Bar */}
       <View style={styles.chapterBarContainer}>
@@ -284,15 +427,17 @@ export function WorldMap({
         contentOffset={initialOffset}
         contentContainerStyle={[styles.mapContainer, { height: totalMapHeight }]}
         showsVerticalScrollIndicator={false}
+        onScroll={handleScroll}
+        scrollEventThrottle={100}
       >
-        {/* Layer 1: World Realms Theme Background Artworks & Ambient Glows */}
-        {activeWorlds.map((world) => {
+        {/* Layer 1: Visible World Realms Theme Background Artworks */}
+        {visibleWorlds.map((world) => {
           const layout = worldLayouts.get(world.id);
           if (!layout) return null;
 
-          // Worlds 1-5 use level image 1-5; worlds 6-10 wrap to thematic assets
           const imgIdx = ((world.worldNumber - 1) % 5) + 1;
           const worldThemeImage = getLevelImage(imgIdx);
+          const decors = WORLD_DECORS[world.id] || [];
 
           return (
             <View
@@ -305,14 +450,13 @@ export function WorldMap({
                 },
               ]}
             >
-              {/* Theme Artwork Background */}
               <ExpoImage
                 source={worldThemeImage}
                 style={styles.worldThemeImage}
                 contentFit="cover"
+                cachePolicy="memory-disk"
               />
 
-              {/* Translucent Atmospheric Gradient Overlay */}
               <LinearGradient
                 colors={[
                   "rgba(15, 23, 42, 0.40)",
@@ -321,202 +465,73 @@ export function WorldMap({
                 ]}
                 style={styles.worldGradientBg}
               >
-                {/* Ambient World Environmental Embellishments */}
                 <View style={styles.environmentEmbellishments} pointerEvents="none">
-                  {world.id === "number_forest" && (
-                    <>
-                      <Text style={[styles.decorIcon, { top: 120, left: 20 }]}>🌲</Text>
-                      <Text style={[styles.decorIcon, { top: 300, right: 30 }]}>✨</Text>
-                      <Text style={[styles.decorIcon, { top: 600, left: 35 }]}>🪵</Text>
-                      <Text style={[styles.decorIcon, { top: 900, right: 25 }]}>🌲</Text>
-                      <Text style={[styles.decorIcon, { top: 1300, left: 25 }]}>🍄</Text>
-                      <Text style={[styles.decorIcon, { top: 1700, right: 30 }]}>✨</Text>
-                      <Text style={[styles.decorIcon, { top: 2100, left: 20 }]}>🌲</Text>
-                    </>
-                  )}
-                  {world.id === "fraction_valley" && (
-                    <>
-                      <Text style={[styles.decorIcon, { top: 120, right: 25 }]}>💎</Text>
-                      <Text style={[styles.decorIcon, { top: 350, left: 30 }]}>🌊</Text>
-                      <Text style={[styles.decorIcon, { top: 700, right: 35 }]}>🔮</Text>
-                      <Text style={[styles.decorIcon, { top: 1100, left: 20 }]}>💎</Text>
-                      <Text style={[styles.decorIcon, { top: 1500, right: 30 }]}>🌊</Text>
-                      <Text style={[styles.decorIcon, { top: 1900, left: 25 }]}>🔮</Text>
-                    </>
-                  )}
-                  {world.id === "percentage_city" && (
-                    <>
-                      <Text style={[styles.decorIcon, { top: 120, left: 25 }]}>🏙️</Text>
-                      <Text style={[styles.decorIcon, { top: 380, right: 30 }]}>🪙</Text>
-                      <Text style={[styles.decorIcon, { top: 750, left: 35 }]}>⚡</Text>
-                      <Text style={[styles.decorIcon, { top: 1200, right: 20 }]}>🏬</Text>
-                      <Text style={[styles.decorIcon, { top: 1650, left: 30 }]}>🪙</Text>
-                      <Text style={[styles.decorIcon, { top: 2050, right: 25 }]}>🏙️</Text>
-                    </>
-                  )}
-                  {world.id === "algebra_mountain" && (
-                    <>
-                      <Text style={[styles.decorIcon, { top: 120, right: 30 }]}>⛰️</Text>
-                      <Text style={[styles.decorIcon, { top: 360, left: 20 }]}>☁️</Text>
-                      <Text style={[styles.decorIcon, { top: 720, right: 35 }]}>🏛️</Text>
-                      <Text style={[styles.decorIcon, { top: 1150, left: 30 }]}>⛰️</Text>
-                      <Text style={[styles.decorIcon, { top: 1600, right: 25 }]}>☁️</Text>
-                      <Text style={[styles.decorIcon, { top: 2000, left: 35 }]}>🏛️</Text>
-                    </>
-                  )}
-                  {world.id === "geometry_castle" && (
-                    <>
-                      <Text style={[styles.decorIcon, { top: 120, left: 30 }]}>🏰</Text>
-                      <Text style={[styles.decorIcon, { top: 400, right: 25 }]}>📐</Text>
-                      <Text style={[styles.decorIcon, { top: 800, left: 20 }]}>🛡️</Text>
-                      <Text style={[styles.decorIcon, { top: 1250, right: 35 }]}>🏰</Text>
-                      <Text style={[styles.decorIcon, { top: 1700, left: 25 }]}>⚔️</Text>
-                      <Text style={[styles.decorIcon, { top: 2100, right: 30 }]}>👑</Text>
-                    </>
-                  )}
-                  {world.id === "crystal_matrix" && (
-                    <>
-                      <Text style={[styles.decorIcon, { top: 120, left: 25 }]}>🔮</Text>
-                      <Text style={[styles.decorIcon, { top: 400, right: 30 }]}>⚡</Text>
-                      <Text style={[styles.decorIcon, { top: 850, left: 30 }]}>💠</Text>
-                      <Text style={[styles.decorIcon, { top: 1300, right: 25 }]}>🔮</Text>
-                      <Text style={[styles.decorIcon, { top: 1750, left: 20 }]}>💎</Text>
-                      <Text style={[styles.decorIcon, { top: 2100, right: 35 }]}>⚡</Text>
-                    </>
-                  )}
-                  {world.id === "proportion_canyon" && (
-                    <>
-                      <Text style={[styles.decorIcon, { top: 120, right: 30 }]}>⚖️</Text>
-                      <Text style={[styles.decorIcon, { top: 400, left: 25 }]}>🌊</Text>
-                      <Text style={[styles.decorIcon, { top: 850, right: 25 }]}>⛰️</Text>
-                      <Text style={[styles.decorIcon, { top: 1300, left: 30 }]}>⚖️</Text>
-                      <Text style={[styles.decorIcon, { top: 1750, right: 35 }]}>🕊️</Text>
-                      <Text style={[styles.decorIcon, { top: 2100, left: 25 }]}>🌊</Text>
-                    </>
-                  )}
-                  {world.id === "merchant_citadel" && (
-                    <>
-                      <Text style={[styles.decorIcon, { top: 120, left: 30 }]}>💰</Text>
-                      <Text style={[styles.decorIcon, { top: 400, right: 25 }]}>🪙</Text>
-                      <Text style={[styles.decorIcon, { top: 850, left: 20 }]}>🏛️</Text>
-                      <Text style={[styles.decorIcon, { top: 1300, right: 35 }]}>💰</Text>
-                      <Text style={[styles.decorIcon, { top: 1750, left: 25 }]}>🏬</Text>
-                      <Text style={[styles.decorIcon, { top: 2100, right: 30 }]}>🪙</Text>
-                    </>
-                  )}
-                  {world.id === "master_spire" && (
-                    <>
-                      <Text style={[styles.decorIcon, { top: 120, right: 25 }]}>⏳</Text>
-                      <Text style={[styles.decorIcon, { top: 400, left: 30 }]}>🌌</Text>
-                      <Text style={[styles.decorIcon, { top: 850, right: 35 }]}>🌀</Text>
-                      <Text style={[styles.decorIcon, { top: 1300, left: 20 }]}>⏳</Text>
-                      <Text style={[styles.decorIcon, { top: 1750, right: 30 }]}>⚡</Text>
-                      <Text style={[styles.decorIcon, { top: 2100, left: 25 }]}>🌌</Text>
-                    </>
-                  )}
-                  {world.id === "infinity_sanctum" && (
-                    <>
-                      <Text style={[styles.decorIcon, { top: 120, left: 25 }]}>👑</Text>
-                      <Text style={[styles.decorIcon, { top: 400, right: 30 }]}>🌌</Text>
-                      <Text style={[styles.decorIcon, { top: 850, left: 35 }]}>✨</Text>
-                      <Text style={[styles.decorIcon, { top: 1300, right: 20 }]}>🪐</Text>
-                      <Text style={[styles.decorIcon, { top: 1750, left: 30 }]}>👑</Text>
-                      <Text style={[styles.decorIcon, { top: 2100, right: 25 }]}>✨</Text>
-                    </>
-                  )}
+                  {decors.map((d, idx) => (
+                    <Text
+                      key={idx}
+                      style={[
+                        styles.decorIcon,
+                        { top: d.top, left: d.left, right: d.right },
+                      ]}
+                    >
+                      {d.icon}
+                    </Text>
+                  ))}
                 </View>
               </LinearGradient>
             </View>
           );
         })}
 
-        {/* Layer 2: 3D Ancient Golden Stone Viaduct Bridge Path */}
-        {worldViaductSegments.map((segment) => {
-          if (!segment.d) return null;
-          return (
-            <Svg
-              key={`viaduct_${segment.worldId}`}
-              style={[
-                styles.svgPathOverlay,
-                {
-                  top: segment.topY,
-                  height: segment.height,
-                  width: mapWidth,
-                  overflow: "visible",
-                },
-              ]}
-              width={mapWidth}
-              height={segment.height}
-              viewBox={`0 0 ${mapWidth} ${segment.height}`}
-            >
-              {/* Layer 2a: Bridge Deep Ambient Drop Shadow */}
-              <SvgPath
-                d={segment.d}
-                stroke="rgba(0, 0, 0, 0.55)"
-                strokeWidth={26}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-                transform="translate(0, 5)"
-              />
+        {/* Layer 2: Streamlined 3-Layer Golden Viaduct Bridge Path */}
+        {visibleViaducts.map((segment) => (
+          <Svg
+            key={`viaduct_${segment.worldId}`}
+            style={[
+              styles.svgPathOverlay,
+              {
+                top: segment.topY,
+                height: segment.height,
+                width: mapWidth,
+              },
+            ]}
+            width={mapWidth}
+            height={segment.height}
+            viewBox={`0 0 ${mapWidth} ${segment.height}`}
+          >
+            {/* Outer stone viaduct foundation */}
+            <SvgPath
+              d={segment.d}
+              stroke="#1E293B"
+              strokeWidth={20}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+            {/* Golden cobblestone road surface */}
+            <SvgPath
+              d={segment.d}
+              stroke="#D97706"
+              strokeWidth={12}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+            {/* Radiant dashed central energy spine */}
+            <SvgPath
+              d={segment.d}
+              stroke="#FEF08A"
+              strokeWidth={3}
+              strokeDasharray="8,8"
+              strokeLinecap="round"
+              fill="none"
+              opacity={0.95}
+            />
+          </Svg>
+        ))}
 
-              {/* Layer 2b: 3D Ancient Stone Viaduct Foundation */}
-              <SvgPath
-                d={segment.d}
-                stroke="#1E293B"
-                strokeWidth={20}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-              />
-
-              {/* Layer 2c: Golden Cobblestone Outer Railing Curb */}
-              <SvgPath
-                d={segment.d}
-                stroke="#D97706"
-                strokeWidth={14}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-              />
-
-              {/* Layer 2d: Glowing Golden Road Surface */}
-              <SvgPath
-                d={segment.d}
-                stroke="#F59E0B"
-                strokeWidth={10}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-              />
-
-              {/* Layer 2e: Cobblestone Paver Dashed Texture */}
-              <SvgPath
-                d={segment.d}
-                stroke="#78350F"
-                strokeWidth={9}
-                strokeDasharray="4,8"
-                strokeLinecap="butt"
-                fill="none"
-                opacity={0.8}
-              />
-
-              {/* Layer 2f: Radiant Central Golden Energy Spine */}
-              <SvgPath
-                d={segment.d}
-                stroke="#FEF08A"
-                strokeWidth={3}
-                strokeDasharray="8,6"
-                strokeLinecap="round"
-                fill="none"
-                opacity={0.95}
-              />
-            </Svg>
-          );
-        })}
-
-        {/* Layer 3: Non-Overlapping World Gateway Archways */}
-        {activeWorlds.map((world) => {
+        {/* Layer 3: Visible World Gateway Archways */}
+        {visibleWorlds.map((world) => {
           const layout = worldLayouts.get(world.id);
           if (!layout) return null;
           const worldEmoji = WORLD_EMOJIS[world.id] || "✨";
@@ -528,12 +543,10 @@ export function WorldMap({
               pointerEvents="none"
             >
               <View style={[styles.gatewayFrame, { borderColor: world.palette.accent }]}>
-                {/* Realm Emblem */}
                 <View style={[styles.emblemBadge, { backgroundColor: world.palette.primary }]}>
                   <Text style={styles.emblemText}>{worldEmoji}</Text>
                 </View>
 
-                {/* Header Title Information */}
                 <View style={styles.gatewayInfo}>
                   <View style={styles.worldTagRow}>
                     <Text style={styles.worldTagLine}>❖</Text>
@@ -550,8 +563,8 @@ export function WorldMap({
           );
         })}
 
-        {/* Layer 4: Level Nodes (Compass Medallions) */}
-        {activeLevels.map((level) => {
+        {/* Layer 4: Visible Level Nodes (Lightweight Native Compass Medallions) */}
+        {visibleLevels.map((level) => {
           const pos = levelPositions.get(level.id);
           if (!pos) return null;
 
@@ -559,7 +572,6 @@ export function WorldMap({
           const isCompleted = Boolean(journeyState.completedLevels[level.id]);
           const isCurrent = level.id === journeyState.currentLevel;
           const stars = journeyState.starsByLevel[level.id] || 0;
-          const bestTime = journeyState.bestTimesByLevel[level.id];
 
           return (
             <MapLevelNode
@@ -568,8 +580,8 @@ export function WorldMap({
               isUnlocked={isUnlocked}
               isCompleted={isCompleted}
               isCurrent={isCurrent}
+              isActive={isActive}
               stars={stars}
-              bestTime={bestTime}
               onPress={onSelectLevel}
               x={pos.x}
               y={pos.y}
@@ -586,6 +598,7 @@ export function WorldMap({
             avatarId={playerAvatar}
             playerName={playerName}
             isMoving={animatingLevelTransition}
+            isActive={isActive}
             onMovementComplete={onCharacterMoveComplete}
           />
         )}
@@ -615,11 +628,6 @@ const styles = StyleSheet.create({
     padding: 4,
     borderWidth: 1.5,
     borderColor: "rgba(245, 158, 11, 0.35)",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 8,
-    elevation: 8,
   },
   chapterBtn: {
     paddingVertical: 7,
@@ -628,11 +636,6 @@ const styles = StyleSheet.create({
   },
   chapterBtnActive: {
     backgroundColor: "#F59E0B",
-    shadowColor: "#F59E0B",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.4,
-    shadowRadius: 4,
-    elevation: 4,
   },
   chapterBtnLocked: {
     opacity: 0.5,
@@ -674,7 +677,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: "100%",
     height: "100%",
-    opacity: 0.90,
+    opacity: 0.9,
   },
   worldGradientBg: {
     position: "absolute",
@@ -699,11 +702,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 22,
     borderWidth: 1.5,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.6,
-    shadowRadius: 10,
-    elevation: 12,
     maxWidth: 360,
     width: "92%",
   },
@@ -714,11 +712,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginRight: 12,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 3,
-    elevation: 4,
   },
   emblemText: {
     fontSize: 22,
@@ -747,9 +740,6 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.8,
     marginTop: 1,
-    textShadowColor: "rgba(0,0,0,0.6)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
   },
   worldSubtitleText: {
     color: "#94A3B8",

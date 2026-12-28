@@ -157,9 +157,12 @@ class PurchaseService {
       orderId?: string;
     }
   ): Promise<{ verified: boolean; error?: string }> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
     try {
       const response = await fetch(`${backendUrl}/api/billing/google-play/verify`, {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           player_id: payload.playerId,
@@ -178,6 +181,8 @@ class PurchaseService {
       return { verified: Boolean(data.verified) };
     } catch (err: unknown) {
       return { verified: false, error: err instanceof Error ? err.message : "Network error" };
+    } finally {
+      clearTimeout(timeout);
     }
   }
 

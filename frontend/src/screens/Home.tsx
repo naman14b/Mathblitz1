@@ -9,6 +9,7 @@ import Animated, {
   withSequence,
   withSpring,
   Easing,
+  cancelAnimation,
 } from "react-native-reanimated";
 import React, { memo, useEffect, useState } from "react";
 import { AGE_GROUPS, AVATARS, LocalProfile, ACHIEVEMENTS, PREMIUM_BADGES, STREAK_MILESTONES, CoachingInsight } from "@/src/game/types";
@@ -20,6 +21,7 @@ import { aiCoachApi } from "@/src/api/aiCoach";
 
 type HomeProps = {
   profile: LocalProfile;
+  isActive?: boolean;
   onPlay: () => void;
   onJourney?: () => void;
   onSudoku: () => void;
@@ -75,11 +77,16 @@ function AnimatedPressableCard({
 }
 
 // Subtle background particles behind the Hero Card
-function HeroParticles() {
+function HeroParticles({ isActive = true }: { isActive?: boolean }) {
   const p1Y = useSharedValue(0);
   const p2Y = useSharedValue(0);
 
   useEffect(() => {
+    if (!isActive) {
+      cancelAnimation(p1Y);
+      cancelAnimation(p2Y);
+      return;
+    }
     p1Y.value = withRepeat(
       withSequence(
         withTiming(-8, { duration: 2000, easing: Easing.inOut(Easing.sin) }),
@@ -97,7 +104,12 @@ function HeroParticles() {
       -1,
       true
     );
-  }, []);
+
+    return () => {
+      cancelAnimation(p1Y);
+      cancelAnimation(p2Y);
+    };
+  }, [isActive, p1Y, p2Y]);
 
   const p1Style = useAnimatedStyle(() => ({ transform: [{ translateY: p1Y.value }] }));
   const p2Style = useAnimatedStyle(() => ({ transform: [{ translateY: p2Y.value }] }));
@@ -170,6 +182,7 @@ const AnimatedStatTile = memo(function AnimatedStatTile({
 
 export function Home({
   profile,
+  isActive = true,
   onPlay,
   onJourney,
   onSettings,
@@ -643,7 +656,7 @@ export function Home({
 
         {/* Hero 60 SEC Challenge Card with Rising Hover Effect */}
         <AnimatedPressableCard testID="play-challenge" onPress={onPlay} style={[styles.hero, isNight ? styles.heroNight : styles.heroDay]}>
-          <HeroParticles />
+          <HeroParticles isActive={isActive} />
           <View style={styles.heroCopy}>
             <View style={styles.heroKickerPill}>
               <Ionicons name="time" size={12} color="#FEF08A" />

@@ -9,6 +9,7 @@ import Reanimated, {
   withRepeat,
   withSequence,
   withTiming,
+  cancelAnimation,
   Easing,
 } from "react-native-reanimated";
 import { ChallengeQuestion, ChallengeTier } from "@/src/api/types";
@@ -62,7 +63,10 @@ export function ChallengeGame({
         true
       );
     }
-  }, [rapidFire]);
+    return () => {
+      cancelAnimation(pulseScale);
+    };
+  }, [rapidFire, pulseScale]);
 
   const pulseStyle = useAnimatedStyle(() => ({
     transform: [{ scaleX: pulseScale.value }],

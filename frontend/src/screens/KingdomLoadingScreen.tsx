@@ -20,6 +20,7 @@ import Animated, {
   withTiming,
   withRepeat,
   withSequence,
+  cancelAnimation,
   Easing,
   runOnJS,
 } from "react-native-reanimated";
@@ -73,7 +74,7 @@ interface KingdomLoadingScreenProps {
 
 export function KingdomLoadingScreen({
   onComplete,
-  minDurationMs = 2200,
+  minDurationMs = 900,
 }: KingdomLoadingScreenProps) {
   const insets = useSafeAreaInsets();
 
@@ -129,39 +130,36 @@ export function KingdomLoadingScreen({
       true
     );
 
-    // Progress bar animation
+    // Smooth GPU progress bar animation
     progressWidth.value = withTiming(1, {
       duration: minDurationMs,
       easing: Easing.bezier(0.25, 0.1, 0.25, 1),
     });
 
-    // Numerical counter & status message updates
-    const intervalMs = 40;
-    const totalSteps = minDurationMs / intervalMs;
-    let step = 0;
-
-    const timer = setInterval(() => {
-      step++;
-      const currentPct = Math.min(100, Math.round((step / totalSteps) * 100));
-      setDisplayPercent(currentPct);
-
-      if (currentPct < 30) {
-        setStatusMessage("Opening Ancient Gateway...");
-      } else if (currentPct < 65) {
+    // Only 4 discrete status updates instead of 55 interval re-renders
+    const timers: ReturnType<typeof setTimeout>[] = [
+      setTimeout(() => {
+        setDisplayPercent(35);
         setStatusMessage("Channeling Realm Mathematics...");
-      } else if (currentPct < 90) {
+      }, Math.round(minDurationMs * 0.3)),
+      setTimeout(() => {
+        setDisplayPercent(70);
         setStatusMessage("Summoning World Bosses & Quests...");
-      } else {
+      }, Math.round(minDurationMs * 0.65)),
+      setTimeout(() => {
+        setDisplayPercent(100);
         setStatusMessage("Portal Ready! Entering Kingdom...");
-      }
+      }, minDurationMs),
+      setTimeout(handleFinish, minDurationMs + 120),
+    ];
 
-      if (step >= totalSteps) {
-        clearInterval(timer);
-        setTimeout(handleFinish, 180);
-      }
-    }, intervalMs);
-
-    return () => clearInterval(timer);
+    return () => {
+      timers.forEach(clearTimeout);
+      cancelAnimation(bgScale);
+      cancelAnimation(portalGlow);
+      cancelAnimation(progressWidth);
+      cancelAnimation(screenOpacity);
+    };
   }, []);
 
   const animatedScreen = useAnimatedStyle(() => ({
