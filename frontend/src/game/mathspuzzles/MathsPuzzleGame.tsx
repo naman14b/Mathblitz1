@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -17,7 +17,7 @@ import { makeStyles, useTheme } from "@/src/theme";
 import { TokenFlyAnimation, TokenFlyRef } from "@/src/components/TokenFlyAnimation";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
 import { BlitzEnergyBar } from "@/src/components/BlitzEnergyBar";
-import { showRewardedAd } from "@/src/services/ads";
+import { preloadRewardedAd, showRewardedAd } from "@/src/services/ads";
 
 type MathsPuzzleGameProps = {
     profile: LocalProfile;
@@ -52,6 +52,22 @@ export function MathsPuzzleGame({
     const isBlitzMode = blitzEnergy >= 100;
 
     const tokenFlyRef = useRef<TokenFlyRef>(null);
+    const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+    const scheduleTimeout = (fn: () => void, ms: number) => {
+        const id = setTimeout(() => {
+            timeoutsRef.current = timeoutsRef.current.filter((t) => t !== id);
+            fn();
+        }, ms);
+        timeoutsRef.current.push(id);
+    };
+
+    useEffect(() => {
+        return () => {
+            timeoutsRef.current.forEach(clearTimeout);
+            timeoutsRef.current = [];
+        };
+    }, []);
 
     const [hasWon, setHasWon] = useState(false);
     const [finalElapsed, setFinalElapsed] = useState(0);
@@ -75,13 +91,15 @@ export function MathsPuzzleGame({
         };
     });
 
+    const isTimerRunning = secondsLeft > 0 && !hasWon;
+
     useEffect(() => {
-        if (secondsLeft <= 0 || hasWon) return;
+        if (!isTimerRunning) return;
         const timer = setInterval(() => {
             setSecondsLeft((current) => Math.max(0, current - 1));
         }, 1000);
         return () => clearInterval(timer);
-    }, [secondsLeft, hasWon]);
+    }, [isTimerRunning]);
 
     const formatTime = (seconds: number) => {
         const minutes = Math.floor(seconds / 60);
@@ -125,15 +143,47 @@ export function MathsPuzzleGame({
         setFinalElapsed(0);
     };
 
+    useEffect(() => {
+        preloadRewardedAd();
+    }, []);
+
     const handleWatchAdToContinue = async () => {
         if (isWatchingAd) return;
         setIsWatchingAd(true);
         try {
-            await showRewardedAd(() => {
+            let rewarded = false;
+            const shown = await showRewardedAd(() => {
+                rewarded = true;
                 setSecondsLeft(60);
                 setPaceNotice("+60s Added!");
-                setTimeout(() => setPaceNotice(""), 1500);
+                scheduleTimeout(() => setPaceNotice(""), 1500);
             });
+            if (!shown && !rewarded) {
+                Alert.alert(
+                    "Ad Unavailable",
+                    "No ad is ready right now. Please try again in a moment."
+                );
+            }
+        } finally {
+            setIsWatchingAd(false);
+        }
+    };
+
+    const handleWatchAdForHint = async () => {
+        if (isWatchingAd || secondsLeft === 0 || hasWon) return;
+        setIsWatchingAd(true);
+        try {
+            let rewarded = false;
+            const shown = await showRewardedAd(() => {
+                rewarded = true;
+                handleHint(true);
+            });
+            if (!shown && !rewarded) {
+                Alert.alert(
+                    "Ad Unavailable",
+                    "No ad is ready right now. Please try again in a moment."
+                );
+            }
         } finally {
             setIsWatchingAd(false);
         }
@@ -151,10 +201,10 @@ export function MathsPuzzleGame({
             setMistakes((current) => current + 1);
             setSecondsLeft((current) => Math.max(0, current - 60));
             setPaceNotice("−60s");
-            setTimeout(() => setPaceNotice(""), 1200);
+            scheduleTimeout(() => setPaceNotice(""), 1200);
 
             setMistakeCell([row, column]);
-            setTimeout(() => setMistakeCell(null), 1000);
+            scheduleTimeout(() => setMistakeCell(null), 1000);
 
             // Reset combo and energy
             setCombo(0);
@@ -202,8 +252,8 @@ export function MathsPuzzleGame({
         }
     };
 
-    const handleHint = () => {
-        if (hintsUsed >= 4 || secondsLeft === 0 || hasWon) return;
+    const handleHint = (fromAd = false) => {
+        if ((!fromAd && hintsUsed >= 2) || secondsLeft === 0 || hasWon) return;
 
         const emptyCells: [number, number][] = [];
         grid.forEach((row, r) => {
@@ -358,9 +408,9 @@ export function MathsPuzzleGame({
                             <Ionicons name="hourglass" size={38} color="#EF4444" />
                         </View>
 
-                        <Text style={[styles.endTitle, { color: "#EF4444" }]}>Time's Up!</Text>
+                        <Text style={[styles.endTitle, { color: "#EF4444" }]}>Time&apos;s Up!</Text>
                         <Text style={styles.defeatSub}>
-                            You ran out of time on Level {puzzle.level}. Don't give up! Watch a short ad for extra time or try again.
+                            You ran out of time on Level {puzzle.level}. Don&apos;t give up! Watch a short ad for extra time or try again.
                         </Text>
 
                         <View style={styles.endActions}>
@@ -404,9 +454,9 @@ export function MathsPuzzleGame({
                                 <Ionicons name="bulb" size={20} color="#FFFFFF" />
                             </View>
                             <View style={styles.statusTextContainer}>
-                                <Text style={[styles.statusLabel, isNight ? styles.statusLabelNight : styles.statusLabelDay]}>Hints</Text>
+                                <Text style={[styles.statusLabel, isNight ? styles.statusLabelNight : styles.statusLabelDay]}>Free Hints</Text>
                                 <Text style={[styles.statusValue, isNight ? styles.statusValueNight : styles.statusValueDay]}>
-                                    {4 - hintsUsed}/4
+                                    {Math.max(0, 2 - hintsUsed)}/2
                                 </Text>
                             </View>
                         </View>
@@ -520,23 +570,27 @@ export function MathsPuzzleGame({
                     {/* Use Hint Button */}
                     <View style={styles.controls}>
                         <Pressable 
-                            onPress={handleHint} 
+                            onPress={() => (hintsUsed >= 2 ? handleWatchAdForHint() : handleHint(false))} 
                             style={[
                                 styles.hintButton, 
                                 isNight ? styles.hintButtonNight : styles.hintButtonDay,
-                                (hintsUsed >= 4 || secondsLeft === 0) && styles.hintButtonDisabled
+                                (secondsLeft === 0 || isWatchingAd) && styles.hintButtonDisabled
                             ]} 
-                            disabled={hintsUsed >= 4 || secondsLeft === 0}
+                            disabled={secondsLeft === 0 || isWatchingAd}
                         >
                             <View style={[styles.hintBulbCircle, isNight ? styles.hintBulbCircleNight : styles.hintBulbCircleDay]}>
-                                <Ionicons name="bulb" size={22} color="#FFFFFF" />
+                                <Ionicons name={hintsUsed >= 2 ? "gift" : "bulb"} size={22} color="#FFFFFF" />
                             </View>
                             <Text style={[
                                 styles.hintText, 
                                 isNight ? styles.hintTextNight : styles.hintTextDay,
-                                (hintsUsed >= 4 || secondsLeft === 0) && styles.hintTextDisabled
+                                (secondsLeft === 0 || isWatchingAd) && styles.hintTextDisabled
                             ]}>
-                                Use Hint
+                                {isWatchingAd
+                                    ? "Loading Ad..."
+                                    : hintsUsed >= 2
+                                        ? "Watch Ad for Hint"
+                                        : "Use Free Hint"}
                             </Text>
                         </Pressable>
                     </View>

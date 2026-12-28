@@ -230,7 +230,7 @@ export function KingdomLoadingScreen({
                 <Text style={styles.challengeRealmText}>{activeTip.realm}</Text>
               </View>
             </View>
-            <Text style={styles.challengeQuote}>"{activeTip.quote}"</Text>
+            <Text style={styles.challengeQuote}>&ldquo;{activeTip.quote}&rdquo;</Text>
           </View>
 
           {/* Progress Bar & Status */}

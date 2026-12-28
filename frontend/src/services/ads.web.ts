@@ -138,6 +138,17 @@ function renderWebTestAdModal({
 }
 
 /**
+ * No-op preloads on Web.
+ */
+export function preloadMidtermInterstitial(): void {
+  return;
+}
+
+export function preloadRewardedAd(): void {
+  return;
+}
+
+/**
  * Show an Interstitial Ad on Web (simulated modal).
  */
 export async function showInterstitialAd(): Promise<boolean> {

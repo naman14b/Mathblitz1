@@ -18,7 +18,7 @@ import { IconButton } from "@/src/components/ui";
 import { makeStyles, useTheme } from "@/src/theme";
 import { TokenFlyAnimation, TokenFlyRef } from "@/src/components/TokenFlyAnimation";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
-import { showInterstitialAd } from "@/src/services/ads";
+import { preloadMidtermInterstitial, showInterstitialAd } from "@/src/services/ads";
 import { DailyChallengeVideo } from "@/src/components/DailyChallengeVideo";
 
 type LiveStats = { score: number; correct: number; answered: number; combo: number; bestCombo: number; tokens: number };
@@ -43,9 +43,19 @@ export function Game({ age, profile, onFinish, onBack }: { age: AgeGroupId; prof
   const stats = useRef<LiveStats>({ score: 0, correct: 0, answered: 0, combo: 0, bestCombo: 0, tokens: 0 });
   const recentIds = useRef<string[]>([]);
   const sessionAttempts = useRef<QuestionAttempt[]>([]);
-  const questionStarted = useRef(Date.now());
+  const questionStarted = useRef(0);
   const finished = useRef(false);
+  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const [displayScore, setDisplayScore] = useState(0);
   const pop = useRef(new RNAnimated.Value(1)).current;
+
+  useEffect(() => {
+    questionStarted.current = Date.now();
+    return () => {
+      timeoutsRef.current.forEach(clearTimeout);
+      timeoutsRef.current = [];
+    };
+  }, []);
   
   const tokenFlyRef = useRef<TokenFlyRef>(null);
   const [currentCombo, setCurrentCombo] = useState(0);
@@ -102,6 +112,7 @@ export function Game({ age, profile, onFinish, onBack }: { age: AgeGroupId; prof
   }, [profile.settings.sound]);
 
   useEffect(() => {
+    preloadMidtermInterstitial();
     const timer = setInterval(() => {
       setTimeLeft((value) => {
         if (value <= 1) {
@@ -155,14 +166,15 @@ export function Game({ age, profile, onFinish, onBack }: { age: AgeGroupId; prof
       }
 
       const scoring = scoreAnswer(current.combo, elapsed, question.benchmarkSeconds);
-      current.score += scoring.points; setEarned(scoring.points);
+      current.score += scoring.points; setDisplayScore(current.score); setEarned(scoring.points);
       const canLevelUp = current.answered >= 10;
       nextLevel = Math.min(4, canLevelUp && current.combo > 0 && current.combo % 3 === 0 ? level + 1 : level);
       if (nextLevel > level) {
         const deduction = TIME_PRESSURE[age] * nextLevel;
         setLevel(nextLevel); setPaceDeduction(deduction); setTimeLeft((value) => Math.max(3, value - deduction));
         setPaceNotice(`LEVEL UP · −${deduction}s`);
-        setTimeout(() => setPaceNotice(""), 1200);
+        const paceTimer = setTimeout(() => setPaceNotice(""), 1200);
+    timeoutsRef.current.push(paceTimer);
         playSound("levelup", profile.settings.sound);
         if (profile.settings.vibration) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
       } else {
@@ -177,7 +189,7 @@ export function Game({ age, profile, onFinish, onBack }: { age: AgeGroupId; prof
       if (profile.settings.vibration) await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
     RNAnimated.sequence([RNAnimated.spring(pop, { toValue: 1.06, useNativeDriver: true }), RNAnimated.spring(pop, { toValue: 1, useNativeDriver: true })]).start();
-    setTimeout(() => {
+    const advTimer = setTimeout(() => {
       if (lives <= 1 && !isCorrect) {
         setIsJailLoss(true);
         return;
@@ -185,6 +197,7 @@ export function Game({ age, profile, onFinish, onBack }: { age: AgeGroupId; prof
       recentIds.current = [question.id, ...recentIds.current].slice(0, 6);
       setQuestion(createQuestion(age, nextLevel, recentIds.current, current.answered)); questionStarted.current = Date.now(); setSelected(null); setFeedback(null);
     }, 720);
+    timeoutsRef.current.push(advTimer);
   };
 
   useEffect(() => {
@@ -256,7 +269,7 @@ export function Game({ age, profile, onFinish, onBack }: { age: AgeGroupId; prof
     <ComboDisplay combo={currentCombo} />
 
     <View style={styles.topbar}><IconButton name="close" label="Exit game" onPress={onBack} /><View style={styles.timer}><Ionicons name="timer-outline" size={19} color={timeLeft <= 10 ? colors.error : colors.brandPrimary} /><Text style={[styles.timerText, { color: timeLeft <= 10 ? colors.error : colors.onSurface }]}>{timeLeft}s</Text></View><View style={styles.lives}>{[0, 1, 2].map((heart) => <Ionicons key={heart} name={heart < lives ? "heart" : "heart-outline"} size={19} color={heart < lives ? colors.error : colors.border} />)}</View></View>
-    <View style={styles.scorebar}><View><Text style={styles.scoreLabel}>SCORE</Text><Text style={styles.score}>{stats.current.score}</Text><Text style={styles.levelText}>LEVEL {level + 1} · TIME PRESSURE −{paceDeduction}s</Text></View><View style={styles.combo}><Ionicons name="flash" size={16} color={colors.onBrandSecondary} /><Text style={styles.comboText}>×{Math.max(1, stats.current.combo)}</Text><Text style={styles.comboLabel}>combo</Text></View></View>
+    <View style={styles.scorebar}><View><Text style={styles.scoreLabel}>SCORE</Text><Text style={styles.score}>{displayScore}</Text><Text style={styles.levelText}>LEVEL {level + 1} · TIME PRESSURE −{paceDeduction}s</Text></View><View style={styles.combo}><Ionicons name="flash" size={16} color={colors.onBrandSecondary} /><Text style={styles.comboText}>×{Math.max(1, currentCombo)}</Text><Text style={styles.comboLabel}>combo</Text></View></View>
     {paceNotice ? <View style={styles.paceNotice}><Ionicons name="trending-down" size={16} color={colors.onWarning} /><Text style={styles.paceNoticeText}>{paceNotice} — keep moving!</Text></View> : null}
     {!tokensAvailable ? <View style={styles.tokenLock}><Ionicons name="lock-closed" size={13} color={colors.muted} /><Text style={styles.tokenLockText}>Tokens already claimed today for {age}. Keep practicing!</Text></View> : null}
     

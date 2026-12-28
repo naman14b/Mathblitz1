@@ -338,7 +338,7 @@ export function Settings({ profile, onSave, onBack, onAge, onReset, onChangeAvat
 
               <Text style={styles.policySubheading}>Technical and advertising information:</Text>
               <Text style={styles.policyParagraph}>
-                FunGanit uses Google Mobile Ads (AdMob). AdMob may process device identifiers, IP address, and ad interactions according to Google's Families Policy and consent choices.
+                FunGanit uses Google Mobile Ads (AdMob). AdMob may process device identifiers, IP address, and ad interactions according to Google&apos;s Families Policy and consent choices.
               </Text>
 
               <Text style={styles.policyHeading}>2. How We Use Information</Text>
@@ -349,7 +349,7 @@ export function Settings({ profile, onSave, onBack, onAge, onReset, onChangeAvat
 
               <Text style={styles.policyHeading}>3. Local Storage</Text>
               <Text style={styles.policyParagraph}>
-                FunGanit stores game and profile information directly on your device using secure local storage. You can delete locally stored data at any time using the "Reset local progress" button in Settings or by uninstalling the application.
+                FunGanit stores game and profile information directly on your device using secure local storage. You can delete locally stored data at any time using the &ldquo;Reset local progress&rdquo; button in Settings or by uninstalling the application.
               </Text>
 
               <Text style={styles.policyHeading}>4. Third-Party Services</Text>
@@ -357,7 +357,7 @@ export function Settings({ profile, onSave, onBack, onAge, onReset, onChangeAvat
               <Text style={styles.policyBullet}>• <Text style={styles.policyBold}>OpenRouter / AI Models:</Text> Used to generate educational AI coaching responses.</Text>
               <Text style={styles.policyBullet}>• <Text style={styles.policyBold}>Google Play:</Text> Prepared for secure Google Play purchases when enabled.</Text>
 
-              <Text style={styles.policyHeading}>5. Children's Privacy</Text>
+              <Text style={styles.policyHeading}>5. Children&apos;s Privacy</Text>
               <Text style={styles.policyParagraph}>
                 FunGanit includes age groups for children. We configure advertising requests with child-directed treatment (COPPA compliant) and under-age-of-consent protections. We do not require an account with an email address, telephone number, or password to play.
               </Text>

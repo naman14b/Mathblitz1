@@ -10,9 +10,9 @@ export function AdBanner({ style }: AdBannerProps) {
     <View style={[styles.container, style]}>
       <View style={styles.banner}>
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>Test Ad</Text>
+          <Text style={styles.badgeText}>Web Preview</Text>
         </View>
-        <Text style={styles.bannerTitle}>Google AdMob Test Banner</Text>
+        <Text style={styles.bannerTitle}>Ad Banner Placeholder</Text>
         <Text style={styles.bannerSubtitle}>320 × 50 Adaptive Banner</Text>
       </View>
     </View>

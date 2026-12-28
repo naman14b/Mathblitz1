@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import Animated, {
@@ -73,39 +73,26 @@ export default function DailyChallenge({ onComplete, onBack }: Props) {
 
   const shakeTranslateX = useSharedValue(0);
   const cardScale = useSharedValue(1);
+  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const scheduleTimeout = (fn: () => void, ms: number) => {
+    const id = setTimeout(() => {
+      timeoutsRef.current = timeoutsRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timeoutsRef.current.push(id);
+  };
+
+  useEffect(() => {
+    return () => {
+      timeoutsRef.current.forEach(clearTimeout);
+      timeoutsRef.current = [];
+    };
+  }, []);
 
   useEffect(() => {
     setOptions(createOptions(question.answer));
   }, [question]);
-
-  // Timer Countdown
-  useEffect(() => {
-    if (gameStatus !== "playing") {
-      return;
-    }
-
-    if (secondsLeft <= 0) {
-      // If time runs out, evaluate win/loss based on score
-      if (score >= 5) {
-        handleWin(score);
-      } else {
-        handleLoss("Time's up! You couldn't outrun the snake.", score);
-      }
-      return;
-    }
-
-    const timer = setInterval(() => {
-      setSecondsLeft((current) => Math.max(0, current - 1));
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [gameStatus, secondsLeft, score]);
-
-  const timerText = useMemo(() => {
-    const minutes = Math.floor(secondsLeft / 60);
-    const seconds = secondsLeft % 60;
-    return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-  }, [secondsLeft]);
 
   const handleWin = (finalScore: number = score) => {
     // 1. Immediately hide questions & answers, switch video to Win (Boy jumping to other side of path)
@@ -114,23 +101,65 @@ export default function DailyChallenge({ onComplete, onBack }: Props) {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 
     // 2. Play 5.2s of the full-screen cinematic video before revealing victory results
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setGameStatus("won");
       onComplete(finalScore);
     }, 5200);
   };
 
-  const handleLoss = (reason?: string, finalScore: number = score) => {
+  const handleLoss = (_reason?: string, _finalScore: number = score) => {
     // 1. Immediately hide questions & answers, switch video to Jail (Snake directing boy into jail)
     setGameStatus("cinematic_loss");
     setAnimationState("jail");
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
 
     // 2. Play 5.2s of the full-screen cinematic video before revealing jail results
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setGameStatus("lost");
     }, 5200);
   };
+
+  const scoreRef = useRef(score);
+  useEffect(() => {
+    scoreRef.current = score;
+  }, [score]);
+
+  const handleWinRef = useRef(handleWin);
+  const handleLossRef = useRef(handleLoss);
+  useEffect(() => {
+    handleWinRef.current = handleWin;
+    handleLossRef.current = handleLoss;
+  });
+
+  // Timer Countdown
+  useEffect(() => {
+    if (gameStatus !== "playing") {
+      return;
+    }
+
+    const timer = setInterval(() => {
+      setSecondsLeft((current) => {
+        if (current <= 1) {
+          clearInterval(timer);
+          if (scoreRef.current >= 5) {
+            handleWinRef.current(scoreRef.current);
+          } else {
+            handleLossRef.current("Time's up! You couldn't outrun the snake.", scoreRef.current);
+          }
+          return 0;
+        }
+        return current - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [gameStatus]);
+
+  const timerText = useMemo(() => {
+    const minutes = Math.floor(secondsLeft / 60);
+    const seconds = secondsLeft % 60;
+    return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+  }, [secondsLeft]);
 
   const answerQuestion = (selected: number) => {
     if (gameStatus !== "playing" || selectedOption !== null) {
@@ -155,13 +184,13 @@ export default function DailyChallenge({ onComplete, onBack }: Props) {
 
       // Check win condition (Target score reached -> boy escapes)
       if (nextScore >= TARGET_WIN_SCORE) {
-        setTimeout(() => {
+        scheduleTimeout(() => {
           handleWin(nextScore);
         }, 300);
         return;
       }
 
-      setTimeout(() => {
+      scheduleTimeout(() => {
         setSelectedOption(null);
         setIsAnswerCorrect(null);
         setQuestion(createQuestion());
@@ -183,13 +212,13 @@ export default function DailyChallenge({ onComplete, onBack }: Props) {
 
       // If player gets 4 questions wrong -> Loss & Jail animation!
       if (nextWrong >= MAX_WRONG_ALLOWED) {
-        setTimeout(() => {
+        scheduleTimeout(() => {
           handleLoss("You got 4 questions wrong! The snake captured you.", score);
         }, 300);
         return;
       }
 
-      setTimeout(() => {
+      scheduleTimeout(() => {
         setSelectedOption(null);
         setIsAnswerCorrect(null);
         setQuestion(createQuestion());
@@ -238,7 +267,7 @@ export default function DailyChallenge({ onComplete, onBack }: Props) {
           <View style={styles.content}>
             {/* Subheader banner */}
             <View style={styles.instructionBanner}>
-              <Text style={styles.eyebrow}>TODAY'S CHALLENGE</Text>
+              <Text style={styles.eyebrow}>TODAY&apos;S CHALLENGE</Text>
               <Text style={styles.instruction}>
                 Solve as many as you can in 1 minute.
               </Text>

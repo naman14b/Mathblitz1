@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, {
     useSharedValue,
@@ -22,7 +22,7 @@ import { makeStyles, useTheme } from "@/src/theme";
 import { TokenFlyAnimation, TokenFlyRef } from "@/src/components/TokenFlyAnimation";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
 import { BlitzEnergyBar } from "@/src/components/BlitzEnergyBar";
-import { showRewardedAd, showRewardedInterstitialAd } from "@/src/services/ads";
+import { preloadRewardedAd, showRewardedAd, showRewardedInterstitialAd } from "@/src/services/ads";
 
 type SudokuGameProps = {
     profile: LocalProfile;
@@ -66,6 +66,22 @@ export function SudokuGame({
     const [blitzEnergy, setBlitzEnergy] = useState(0);
     const isBlitzMode = blitzEnergy >= 100;
     const tokenFlyRef = useRef<TokenFlyRef>(null);
+    const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+    const scheduleTimeout = (fn: () => void, ms: number) => {
+        const id = setTimeout(() => {
+            timeoutsRef.current = timeoutsRef.current.filter((t) => t !== id);
+            fn();
+        }, ms);
+        timeoutsRef.current.push(id);
+    };
+
+    useEffect(() => {
+        return () => {
+            timeoutsRef.current.forEach(clearTimeout);
+            timeoutsRef.current = [];
+        };
+    }, []);
 
     const shakeTranslateX = useSharedValue(0);
 
@@ -108,14 +124,20 @@ export function SudokuGame({
     }, [timeLimit]);
 
     useEffect(() => {
-        if (secondsLeft <= 0 || hasWon) return;
+        preloadRewardedAd();
+    }, []);
+
+    const isTimerRunning = secondsLeft > 0 && !hasWon;
+
+    useEffect(() => {
+        if (!isTimerRunning) return;
 
         const timer = setInterval(() => {
             setSecondsLeft((current) => Math.max(0, current - 1));
         }, 1000);
 
         return () => clearInterval(timer);
-    }, [secondsLeft, hasWon]);
+    }, [isTimerRunning]);
 
     const formatTime = (seconds: number) => {
         const minutes = Math.floor(seconds / 60);
@@ -177,10 +199,10 @@ export function SudokuGame({
             setMistakes((current) => current + 1);
             setSecondsLeft((current) => Math.max(0, current - 60));
             setPaceNotice("−60s");
-            setTimeout(() => setPaceNotice(""), 1200);
+            scheduleTimeout(() => setPaceNotice(""), 1200);
 
             setMistakeCell([row, column]);
-            setTimeout(() => setMistakeCell(null), 1000);
+            scheduleTimeout(() => setMistakeCell(null), 1000);
 
             setCombo(0);
             if (!isBlitzMode) setBlitzEnergy(0);
@@ -248,15 +270,43 @@ export function SudokuGame({
     };
 
     const handleWatchAdToContinue = async () => {
-        await showRewardedInterstitialAd(() => {
-            setSecondsLeft(60);
-        });
+        if (isWatchingAd) return;
+        setIsWatchingAd(true);
+        try {
+            let rewarded = false;
+            const shown = await showRewardedInterstitialAd(() => {
+                rewarded = true;
+                setSecondsLeft(60);
+            });
+            if (!shown && !rewarded) {
+                Alert.alert(
+                    "Ad Unavailable",
+                    "No ad is ready right now. Please try again in a moment."
+                );
+            }
+        } finally {
+            setIsWatchingAd(false);
+        }
     };
 
     const handleWatchAdForHint = async () => {
-        await showRewardedAd(() => {
-            handleHint();
-        });
+        if (isWatchingAd || secondsLeft === 0) return;
+        setIsWatchingAd(true);
+        try {
+            let rewarded = false;
+            const shown = await showRewardedAd(() => {
+                rewarded = true;
+                handleHint();
+            });
+            if (!shown && !rewarded) {
+                Alert.alert(
+                    "Ad Unavailable",
+                    "No ad is ready right now. Please try again in a moment."
+                );
+            }
+        } finally {
+            setIsWatchingAd(false);
+        }
     };
 
     return (
@@ -367,7 +417,7 @@ export function SudokuGame({
                             <Ionicons name="hourglass" size={38} color="#EF4444" />
                         </View>
 
-                        <Text style={[styles.endTitle, { color: "#EF4444" }]}>Time's Up!</Text>
+                        <Text style={[styles.endTitle, { color: "#EF4444" }]}>Time&apos;s Up!</Text>
                         <Text style={styles.defeatSub}>
                             You ran out of time on this Sudoku puzzle. Watch a short ad for extra time or try again!
                         </Text>
@@ -462,11 +512,15 @@ export function SudokuGame({
                     <View style={styles.controls}>
                         <Pressable
                             onPress={hintsUsed >= 1 ? handleWatchAdForHint : handleHint}
-                            style={[styles.hintButton, { backgroundColor: (secondsLeft === 0) ? colors.surfaceTertiary : colors.brandPrimary }]}
-                            disabled={secondsLeft === 0}
+                            style={[styles.hintButton, { backgroundColor: (secondsLeft === 0 || isWatchingAd) ? colors.surfaceTertiary : colors.brandPrimary }]}
+                            disabled={secondsLeft === 0 || isWatchingAd}
                         >
-                            <Text style={[styles.hintText, { color: (secondsLeft === 0) ? colors.muted : colors.onBrandPrimary }]}>
-                                {hintsUsed >= 1 ? "💡 Watch Ad for Free Hint" : "💡 Use Free Hint"}
+                            <Text style={[styles.hintText, { color: (secondsLeft === 0 || isWatchingAd) ? colors.muted : colors.onBrandPrimary }]}>
+                                {isWatchingAd
+                                    ? "Loading Ad..."
+                                    : hintsUsed >= 1
+                                        ? "💡 Watch Ad for Free Hint"
+                                        : "💡 Use Free Hint"}
                             </Text>
                         </Pressable>
                     </View>

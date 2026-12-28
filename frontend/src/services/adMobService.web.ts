@@ -11,6 +11,10 @@ export function preloadMidtermInterstitial(): void {
   return;
 }
 
+export function preloadRewardedAd(): void {
+  return;
+}
+
 export async function showMidtermInterstitial(): Promise<boolean> {
   return false;
 }

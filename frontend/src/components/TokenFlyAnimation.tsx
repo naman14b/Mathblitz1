@@ -48,6 +48,7 @@ export const TokenFlyAnimation = forwardRef<TokenFlyRef>((props, ref) => {
     </>
   );
 });
+TokenFlyAnimation.displayName = "TokenFlyAnimation";
 
 const TokenParticle = ({ token, onComplete, colors }: { token: any, onComplete: () => void, colors: any }) => {
   const translateX = useSharedValue(token.x);

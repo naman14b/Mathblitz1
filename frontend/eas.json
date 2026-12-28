@@ -23,7 +23,8 @@
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_ADMOB_MODE": "production"
+        "EXPO_PUBLIC_ADMOB_MODE": "production",
+        "EXPO_PUBLIC_BACKEND_URL": "https://mathblitz1-eta.vercel.app"
       },
       "android": {
         "buildType": "app-bundle"

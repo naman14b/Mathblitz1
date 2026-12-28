@@ -61,7 +61,7 @@ export function NameEntry({ onSave }: { onSave: (name: string, avatar: AvatarId)
             </View>
 
             <Text style={[styles.blueRegionTitle, { color: isNight ? "#FFFFFF" : "#0F172A" }]}>
-              What's your name?
+              What&apos;s your name?
             </Text>
 
             <Text style={[styles.blueRegionSubtitle, { color: isNight ? "#CBD5E1" : "#334155" }]}>
@@ -165,7 +165,7 @@ export function NameEntry({ onSave }: { onSave: (name: string, avatar: AvatarId)
               disabled={!selectedAvatar}
               icon="checkmark-circle"
             >
-              Let's Go!
+              Let&apos;s Go!
             </PrimaryButton>
           </View>
         </View>

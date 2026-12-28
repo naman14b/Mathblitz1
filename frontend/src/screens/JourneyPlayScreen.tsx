@@ -89,6 +89,23 @@ export function JourneyPlayScreen({
   const [bossHealth, setBossHealth] = useState(levelDef.questionCount);
 
   const timerRef = useRef<any>(null);
+  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const scheduleTimeout = (fn: () => void, ms: number) => {
+    const id = setTimeout(() => {
+      timeoutsRef.current = timeoutsRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timeoutsRef.current.push(id);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      timeoutsRef.current.forEach(clearTimeout);
+      timeoutsRef.current = [];
+    };
+  }, []);
 
   const handleRestartLevel = useCallback(() => {
     const generated = JourneyQuestionEngine.generateQuestionsForLevel(levelId);
@@ -315,7 +332,7 @@ export function JourneyPlayScreen({
       }
 
       // Move to next question after delay
-      setTimeout(() => {
+      scheduleTimeout(() => {
         if (currentIndex + 1 < questions.length) {
           setCurrentIndex((i) => i + 1);
           setSelectedChoiceId(null);
@@ -340,12 +357,12 @@ export function JourneyPlayScreen({
       }
 
       if (nextLives <= 0) {
-        setTimeout(() => {
+        scheduleTimeout(() => {
           handleTriggerDefeatOrRevive("lives");
         }, 600);
       } else {
         // Move to next question after short delay
-        setTimeout(() => {
+        scheduleTimeout(() => {
           if (currentIndex + 1 < questions.length) {
             setCurrentIndex((i) => i + 1);
             setSelectedChoiceId(null);
@@ -439,7 +456,7 @@ export function JourneyPlayScreen({
               <Text style={styles.bossHealthText}>Resolve: {bossHealth}/{questions.length}</Text>
             </View>
             <Text style={styles.bossDialogueText} numberOfLines={2}>
-              "{bossDialogue}"
+              &ldquo;{bossDialogue}&rdquo;
             </Text>
           </View>
         </View>

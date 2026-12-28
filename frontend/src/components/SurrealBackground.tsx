@@ -103,6 +103,7 @@ const SmoothParticle = React.memo(({
     </Animated.View>
   );
 });
+SmoothParticle.displayName = "SmoothParticle";
 
 export const SurrealBackground = React.memo(function SurrealBackground({
   paused = false,

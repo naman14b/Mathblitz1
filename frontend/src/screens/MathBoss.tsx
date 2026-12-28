@@ -107,6 +107,21 @@ export function MathBossScreen({ profile, onComplete }: MathBossProps) {
   const bossRotate = useSharedValue(0);
   const tokenFlyY = useSharedValue(0);
   const tokenFlyOpacity = useSharedValue(0);
+  const scoreRef = useRef(score);
+  const questionIndexRef = useRef(questionIndex);
+  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    scoreRef.current = score;
+    questionIndexRef.current = questionIndex;
+  }, [score, questionIndex]);
+
+  useEffect(() => {
+    return () => {
+      timeoutsRef.current.forEach(clearTimeout);
+      timeoutsRef.current = [];
+    };
+  }, []);
 
   // Screen shake on intro
   useEffect(() => {
@@ -143,6 +158,8 @@ export function MathBossScreen({ profile, onComplete }: MathBossProps) {
     return () => { mounted = false; };
   }, [level, playerName, wins]);
 
+  const finishBattleRef = useRef<(finalCorrect: number, totalAnswered: number) => void>(() => {});
+
   // Timer loop in battle phase
   useEffect(() => {
     if (phase !== "battle") return;
@@ -151,7 +168,7 @@ export function MathBossScreen({ profile, onComplete }: MathBossProps) {
       setTimeLeft((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          finishBattle(score, questionIndex);
+          finishBattleRef.current(scoreRef.current, questionIndexRef.current);
           return 0;
         }
         return prev - 1;
@@ -159,7 +176,7 @@ export function MathBossScreen({ profile, onComplete }: MathBossProps) {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [phase, score, questionIndex]);
+  }, [phase]);
 
   const startBattle = () => {
     if (profile.settings.vibration) {
@@ -191,7 +208,8 @@ export function MathBossScreen({ profile, onComplete }: MathBossProps) {
       }
     }
 
-    setTimeout(() => {
+    const tid = setTimeout(() => {
+      timeoutsRef.current = timeoutsRef.current.filter((t) => t !== tid);
       setSelectedOption(null);
       setIsCorrectFeedback(null);
 
@@ -201,6 +219,7 @@ export function MathBossScreen({ profile, onComplete }: MathBossProps) {
         finishBattle(isRight ? score + 1 : score, 20);
       }
     }, 300);
+    timeoutsRef.current.push(tid);
   };
 
   const finishBattle = async (finalCorrect: number, totalAnswered: number) => {
@@ -246,6 +265,10 @@ export function MathBossScreen({ profile, onComplete }: MathBossProps) {
       }
     }
   };
+
+  useEffect(() => {
+    finishBattleRef.current = finishBattle;
+  });
 
   // Reanimated style bindings
   const bossAnimatedStyle = useAnimatedStyle(() => ({
@@ -296,7 +319,7 @@ export function MathBossScreen({ profile, onComplete }: MathBossProps) {
           <View style={styles.quoteCard}>
             <Ionicons name="chatbubble-ellipses-outline" size={24} color="#FFE600" style={{ marginBottom: 6 }} />
             <Text style={styles.quoteText}>
-              "{challenge?.challenge_quote || challenge?.taunt || "Think you're fast? Solve 20 questions in 1 minute!"}"
+              &ldquo;{challenge?.challenge_quote || challenge?.taunt || "Think you're fast? Solve 20 questions in 1 minute!"}&rdquo;
             </Text>
           </View>
 

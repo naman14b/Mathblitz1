@@ -11,9 +11,12 @@ type AdMobModule = typeof import("react-native-google-mobile-ads");
 
 let isInitialized = false;
 let initPromise: Promise<boolean> | null = null;
+let latestAgeGroup: string | null | undefined = undefined;
 let lastInterstitialShownAt = 0;
 let preloadedInterstitial: any = null;
 let isPreloadingInterstitial = false;
+let preloadedRewarded: any = null;
+let isPreloadingRewarded = false;
 
 /**
  * Safely load native react-native-google-mobile-ads module.
@@ -39,6 +42,10 @@ function getNativeAdMob(): AdMobModule | null {
  * - Adults (17+: "17-20", "21+"): tagForChildDirectedTreatment=false, tagForUnderAgeOfConsent=false, T-rating
  */
 export async function updateAdMobAudienceForAge(ageGroup?: string | null): Promise<void> {
+  if (ageGroup !== undefined) {
+    latestAgeGroup = ageGroup;
+  }
+  const resolvedAge = latestAgeGroup !== undefined ? latestAgeGroup : ageGroup;
   const ads = getNativeAdMob();
   if (!ads || typeof ads.default !== "function") return;
 
@@ -48,11 +55,11 @@ export async function updateAdMobAudienceForAge(ageGroup?: string | null): Promi
   let isUnderAge = true;
   let maxRating = MaxAdContentRating?.G || ("G" as any);
 
-  if (ageGroup === "17-20" || ageGroup === "21+") {
+  if (resolvedAge === "17-20" || resolvedAge === "21+") {
     isChild = false;
     isUnderAge = false;
     maxRating = MaxAdContentRating?.T || MaxAdContentRating?.PG || ("T" as any);
-  } else if (ageGroup === "14-16") {
+  } else if (resolvedAge === "14-16") {
     isChild = false;
     isUnderAge = true;
     maxRating = MaxAdContentRating?.PG || MaxAdContentRating?.G || ("PG" as any);
@@ -102,22 +109,25 @@ export async function initAdMob(initialAgeGroup?: string | null): Promise<boolea
         const { AdsConsent } = ads;
         if (AdsConsent) {
           const consentInfo = await AdsConsent.requestInfoUpdate();
+          let finalConsent = consentInfo;
           if (
             consentInfo.status === ads.AdsConsentStatus?.REQUIRED ||
             consentInfo.status === ads.AdsConsentStatus?.UNKNOWN
           ) {
-            await AdsConsent.loadAndShowConsentFormIfRequired();
+            finalConsent = (await AdsConsent.loadAndShowConsentFormIfRequired()) ?? consentInfo;
           }
-          if (typeof consentInfo.canRequestAds === "boolean") {
-            canRequestAds = consentInfo.canRequestAds;
+          if (typeof finalConsent?.canRequestAds === "boolean") {
+            canRequestAds = finalConsent.canRequestAds;
           }
         }
       } catch (consentErr) {
         console.log("[AdMob] UMP Consent background notice:", consentErr);
       }
 
-      // 2. Set Audience & COPPA Request Configuration
-      await updateAdMobAudienceForAge(initialAgeGroup);
+      // 2. Set Audience & COPPA Request Configuration (respect latest loaded profile age)
+      await updateAdMobAudienceForAge(
+        latestAgeGroup !== undefined ? latestAgeGroup : initialAgeGroup
+      );
 
       // 3. Initialize Mobile Ads SDK
       if (typeof ads.default === "function") {
@@ -127,9 +137,10 @@ export async function initAdMob(initialAgeGroup?: string | null): Promise<boolea
 
       isInitialized = true;
 
-      // 4. Preload initial midterm interstitial ad only if ads can be requested
+      // 4. Preload initial interstitial & rewarded ads if ads can be requested
       if (canRequestAds) {
         preloadMidtermInterstitial();
+        preloadRewardedAd();
       }
 
       return true;
@@ -212,29 +223,42 @@ export function showMidtermInterstitial(): Promise<boolean> {
     if (preloadedInterstitial) {
       const ad = preloadedInterstitial;
       preloadedInterstitial = null;
+      let settled = false;
+
+      const finish = (shown: boolean) => {
+        if (settled) return;
+        settled = true;
+        unsubClosed();
+        unsubError();
+        if (shown) {
+          lastInterstitialShownAt = Date.now();
+        }
+        preloadMidtermInterstitial();
+        resolve(shown);
+      };
 
       const unsubClosed = ad.addAdEventListener(ads.AdEventType.CLOSED, () => {
-        unsubClosed();
-        lastInterstitialShownAt = Date.now();
-        preloadMidtermInterstitial(); // Preload next one
-        resolve(true);
+        finish(true);
+      });
+
+      const unsubError = ad.addAdEventListener(ads.AdEventType.ERROR, (error: unknown) => {
+        console.log("[AdMob] Preloaded interstitial show error:", error);
+        finish(false);
       });
 
       try {
-        ad.show().catch(() => {
-          preloadedInterstitial = null;
-          preloadMidtermInterstitial();
-          resolve(false);
+        Promise.resolve(ad.show()).catch((err) => {
+          console.log("[AdMob] Preloaded interstitial show rejection:", err);
+          finish(false);
         });
-      } catch {
-        preloadedInterstitial = null;
-        preloadMidtermInterstitial();
-        resolve(false);
+      } catch (err) {
+        console.log("[AdMob] Preloaded interstitial show exception:", err);
+        finish(false);
       }
       return;
     }
 
-    // If not ready, load and show on the fly without blocking user indefinitely (5s timeout)
+    // If not ready, load and show on the fly without blocking user indefinitely (6s timeout)
     try {
       const adUnits = getActiveAdUnits();
       const adUnitId = isTestMode()
@@ -246,56 +270,107 @@ export function showMidtermInterstitial(): Promise<boolean> {
       });
 
       let finished = false;
-      const timeout = setTimeout(() => {
-        if (!finished) {
-          finished = true;
-          resolve(false);
+      const cleanup = () => {
+        clearTimeout(timeout);
+        unsubLoaded();
+        unsubClosed();
+        unsubError();
+      };
+
+      const settle = (shown: boolean) => {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        if (shown) {
+          lastInterstitialShownAt = Date.now();
         }
-      }, 3500);
+        preloadMidtermInterstitial();
+        resolve(shown);
+      };
+
+      const timeout = setTimeout(() => {
+        console.log("[AdMob] Interstitial on-demand load timed out.");
+        settle(false);
+      }, 6000);
 
       const unsubLoaded = interstitial.addAdEventListener(ads.AdEventType.LOADED, () => {
         if (finished) return;
         try {
-          interstitial.show();
-        } catch {
-          if (!finished) {
-            finished = true;
-            clearTimeout(timeout);
-            resolve(false);
-          }
+          Promise.resolve(interstitial.show()).catch((err) => {
+            console.log("[AdMob] Interstitial show rejection:", err);
+            settle(false);
+          });
+        } catch (err) {
+          console.log("[AdMob] Interstitial show exception:", err);
+          settle(false);
         }
       });
 
       const unsubClosed = interstitial.addAdEventListener(ads.AdEventType.CLOSED, () => {
-        if (!finished) {
-          finished = true;
-          clearTimeout(timeout);
-          lastInterstitialShownAt = Date.now();
-          preloadMidtermInterstitial();
-          resolve(true);
-        }
+        settle(true);
       });
 
-      const unsubError = interstitial.addAdEventListener(ads.AdEventType.ERROR, () => {
-        if (!finished) {
-          finished = true;
-          clearTimeout(timeout);
-          resolve(false);
-        }
+      const unsubError = interstitial.addAdEventListener(ads.AdEventType.ERROR, (error: unknown) => {
+        console.log("[AdMob] Interstitial load/show error:", error);
+        settle(false);
       });
 
       interstitial.load();
-    } catch {
+    } catch (err) {
+      console.log("[AdMob] Interstitial exception:", err);
       resolve(false);
     }
   });
 }
 
 /**
- * Show Rewarded Ad for Daily Challenge.
+ * Preload a Rewarded Ad so hints and continue rewards display immediately when requested.
+ */
+export function preloadRewardedAd(): void {
+  if (isPreloadingRewarded || preloadedRewarded) {
+    return;
+  }
+  const ads = getNativeAdMob();
+  if (!ads) return;
+
+  try {
+    const adUnits = getActiveAdUnits();
+    const adUnitId = isTestMode()
+      ? ads.TestIds?.REWARDED || ADMOB_TEST_IDS.REWARDED
+      : adUnits.REWARDED;
+
+    isPreloadingRewarded = true;
+    const rewarded = ads.RewardedAd.createForAdRequest(adUnitId, {
+      requestNonPersonalizedAdsOnly: true,
+    });
+
+    const unsubLoaded = rewarded.addAdEventListener(ads.RewardedAdEventType.LOADED, () => {
+      preloadedRewarded = rewarded;
+      isPreloadingRewarded = false;
+      unsubLoaded();
+      unsubError();
+    });
+
+    const unsubError = rewarded.addAdEventListener(ads.AdEventType.ERROR, (error: unknown) => {
+      console.log("[AdMob] Rewarded preload error:", error);
+      preloadedRewarded = null;
+      isPreloadingRewarded = false;
+      unsubLoaded();
+      unsubError();
+    });
+
+    rewarded.load();
+  } catch (e) {
+    console.log("[AdMob] Rewarded preload exception:", e);
+    isPreloadingRewarded = false;
+  }
+}
+
+/**
+ * Show Rewarded Ad (used for Sudoku/Puzzle hints, continues, Daily Challenge, Kingdom, Results).
  *
- * User-initiated and completely optional.
- * Reward callback is protected against duplicate calls.
+ * Uses RewardedAdEventType.LOADED (required by react-native-google-mobile-ads; AdEventType.LOADED throws).
+ * Prefers a preloaded ad instance for instant playback, with a safe 8s on-demand load timeout.
  */
 export function showDailyChallengeRewardedAd(onReward: () => void): Promise<boolean> {
   return new Promise((resolve) => {
@@ -305,26 +380,34 @@ export function showDailyChallengeRewardedAd(onReward: () => void): Promise<bool
       return;
     }
 
-    try {
-      const adUnits = getActiveAdUnits();
-      const adUnitId = isTestMode()
-        ? ads.TestIds?.REWARDED || ADMOB_TEST_IDS.REWARDED
-        : adUnits.REWARDED;
-
-      const rewarded = ads.RewardedAd.createForAdRequest(adUnitId, {
-        requestNonPersonalizedAdsOnly: true,
-      });
-
+    const presentAd = (rewarded: any, isPreloaded: boolean) => {
       let rewardEarned = false;
       let hasCalledReward = false;
+      let settled = false;
+      let unsubLoaded: (() => void) | null = null;
 
-      const unsubLoaded = rewarded.addAdEventListener(ads.AdEventType.LOADED, () => {
-        try {
-          rewarded.show();
-        } catch {
-          resolve(false);
+      const timeout = setTimeout(() => {
+        if (!isPreloaded && !settled) {
+          console.log("[AdMob] Rewarded ad load timed out.");
+          finish(false);
         }
-      });
+      }, 8000);
+
+      const cleanup = () => {
+        clearTimeout(timeout);
+        if (unsubLoaded) unsubLoaded();
+        unsubEarned();
+        unsubClosed();
+        unsubError();
+      };
+
+      const finish = (granted: boolean) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        preloadRewardedAd();
+        resolve(granted);
+      };
 
       const unsubEarned = rewarded.addAdEventListener(
         ads.RewardedAdEventType.EARNED_REWARD,
@@ -338,26 +421,60 @@ export function showDailyChallengeRewardedAd(onReward: () => void): Promise<bool
       );
 
       const unsubClosed = rewarded.addAdEventListener(ads.AdEventType.CLOSED, () => {
-        cleanup();
-        resolve(rewardEarned);
+        finish(rewardEarned);
       });
 
       const unsubError = rewarded.addAdEventListener(ads.AdEventType.ERROR, (error: unknown) => {
-        console.log("[AdMob] Daily Challenge Rewarded ad error:", error);
-        cleanup();
-        resolve(false);
+        console.log("[AdMob] Rewarded ad error:", error);
+        finish(false);
       });
 
-      const cleanup = () => {
-        unsubLoaded();
-        unsubEarned();
-        unsubClosed();
-        unsubError();
+      const showNow = () => {
+        clearTimeout(timeout);
+        try {
+          Promise.resolve(rewarded.show()).catch((err) => {
+            console.log("[AdMob] Rewarded show rejection:", err);
+            finish(false);
+          });
+        } catch (err) {
+          console.log("[AdMob] Rewarded show exception:", err);
+          finish(false);
+        }
       };
 
-      rewarded.load();
+      if (isPreloaded) {
+        showNow();
+      } else {
+        unsubLoaded = rewarded.addAdEventListener(ads.RewardedAdEventType.LOADED, () => {
+          if (!settled) {
+            showNow();
+          }
+        });
+        rewarded.load();
+      }
+    };
+
+    try {
+      if (preloadedRewarded) {
+        const readyAd = preloadedRewarded;
+        preloadedRewarded = null;
+        presentAd(readyAd, true);
+        return;
+      }
+
+      const adUnits = getActiveAdUnits();
+      const adUnitId = isTestMode()
+        ? ads.TestIds?.REWARDED || ADMOB_TEST_IDS.REWARDED
+        : adUnits.REWARDED;
+
+      const rewarded = ads.RewardedAd.createForAdRequest(adUnitId, {
+        requestNonPersonalizedAdsOnly: true,
+      });
+
+      presentAd(rewarded, false);
     } catch (err) {
       console.log("[AdMob] Rewarded ad exception:", err);
+      preloadRewardedAd();
       resolve(false);
     }
   });

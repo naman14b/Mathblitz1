@@ -6,6 +6,7 @@
 import {
   initAdMob,
   preloadMidtermInterstitial,
+  preloadRewardedAd,
   showDailyChallengeRewardedAd,
   showKingdomRewardedAd,
   showMidtermInterstitial,
@@ -22,6 +23,7 @@ import {
 export {
   initAdMob,
   preloadMidtermInterstitial,
+  preloadRewardedAd,
   showDailyChallengeRewardedAd,
   showKingdomRewardedAd,
   showMidtermInterstitial,

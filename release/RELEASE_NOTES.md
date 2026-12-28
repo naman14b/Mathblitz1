@@ -1,5 +1,25 @@
 # FunGanit Release Notes
 
+## Version 1.0.9 (Version Code: 9)
+* **Application ID / Package Name:** `com.funganit.app`
+* **Bundle:** `FunGanit-v1.0.9-release.aab`
+* **Target Track:** Google Play Production
+* **Critical AdMob Rewarded & Interstitial Fixes:**
+  - Fixed `RewardedAd.addAdEventListener` using `RewardedAdEventType.LOADED` instead of `AdEventType.LOADED` (which threw in `react-native-google-mobile-ads` v17 and prevented rewarded ads from loading).
+  - Added `preloadRewardedAd()` alongside `preloadMidtermInterstitial()`, automatic retry/re-preload, safe load timeouts (`8s` rewarded, `6s` interstitial), full listener cleanup, and async `.catch()` handling on `show()`.
+  - Fixed age-group race condition between `initAdMob()` and `updateAdMobAudienceForAge()`.
+  - Added `"Loading Ad..."` states and `"Ad Unavailable"` fallback alerts in Sudoku and Maths Puzzles.
+* **Maths Puzzles Hint Balance:**
+  - Set free hints to **2 per puzzle** (`Free Hints: 2/2`), followed by **Watch Ad for Hint**.
+* **Critical Production Backend Fix:**
+  - Fixed `EXPO_PUBLIC_BACKEND_URL` in release builds from local LAN IP `http://192.168.1.50:8000` to `https://mathblitz1-eta.vercel.app` (both `.env` and `eas.json` production profile).
+* **Stability & Code Quality:**
+  - Fixed timer `setInterval` recreation every second in Sudoku, Maths Puzzles, and Daily Challenge.
+  - Added unmount cleanup for delayed `setTimeout` callbacks in Journey Play, Daily Challenge, Math Boss, Blitz Game, Sudoku, and Maths Puzzles.
+  - Fixed declaration-order (TDZ) refs in Daily Challenge and Math Boss, reactive score display in Blitz Game, React `displayName`s, and JSX unescaped entity errors.
+* **Permissions:** Strictly zero media or photo permissions. Zero broad storage permissions. Camera blocked.
+* **Preserved:** All core maths gameplay, offline storage, sound effects, and backend API connectivity.
+
 ## Version 1.0.8 (Version Code: 8)
 * **Application ID / Package Name:** `com.funganit.app`
 * **Bundle:** `FunGanit-v1.0.8-release.aab`
