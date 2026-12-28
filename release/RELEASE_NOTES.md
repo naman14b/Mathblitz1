@@ -1,5 +1,21 @@
 # FunGanit Release Notes
 
+## Version 1.1.0 (Version Code: 10)
+* **Application ID / Package Name:** `com.funganit.app`
+* **Bundle:** `FunGanit-v1.1.0-release.aab`
+* **Target Track:** Google Play Production
+* **Major Performance & Responsiveness Upgrade:**
+  - Removed duplicate nested `SurrealBackground` wrapper and paused background particles behind the opaque Adventure map.
+  - Added viewport windowing to `WorldMap`, simplified viaduct SVGs (6 → 3 layers), and replaced 100 per-node `<Svg>` compass medallions with lightweight native `<View>`s (removing 200+ Android elevation buffers).
+  - Optimized `KingdomLoadingScreen` to display only on first visit (`900ms`, 4 updates instead of 55), fixed duplicate focus refreshes, and paused hidden animations.
+  - Cut cold-start splash delay (`3.0s → 0.6s`), pre-warmed audio players for zero-lag first taps, cached `loadJourneyState()` in memory, added `8–10s` `AbortController` timeouts to all API calls, prioritized `snake_chase.mp4` loading, and fixed Android `WorldMap` initial scroll position.
+  - Right-sized and optimized 17 artwork/badge JPEG assets (**−11.85 MB disk size, −40+ MB decoded RAM**).
+* **Verified AdMob Production Setup (App Verified):**
+  - App ID `ca-app-pub-1850810324754301~8214319241`, Banner `.../6697931288`, Interstitial `.../6170630287`, Rewarded `.../8605221933`.
+  - Rewarded ads use `RewardedAdEventType.LOADED` with preloading & retry; Maths Puzzles gives **2 free hints** then rewarded ad; Sudoku gives **1 free hint** then rewarded ad.
+* **Permissions:** Strictly zero media or photo permissions. Zero broad storage permissions. Camera blocked.
+* **Preserved:** All core maths gameplay, offline storage, sound effects, and backend API connectivity.
+
 ## Version 1.0.9 (Version Code: 9)
 * **Application ID / Package Name:** `com.funganit.app`
 * **Bundle:** `FunGanit-v1.0.9-release.aab`
