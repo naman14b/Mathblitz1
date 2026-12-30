@@ -1,7 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import {
-  Alert,
   Image,
   Modal,
   Pressable,
@@ -28,6 +27,7 @@ import {
   PremiumBadge,
   PremiumBadgeId,
 } from "@/src/game/types";
+import { showAlert } from "@/src/utils/alert";
 import { makeStyles, useTheme } from "@/src/theme";
 
 const BADGE_SHEET = require("@/assets/badges/achievement_badges_sheet.jpg");
@@ -95,7 +95,7 @@ export function Achievements({
   const handleEquipToggle = (id: string) => {
     const isEquipped = equippedBadges.includes(id);
     if (!isEquipped && equippedBadges.length >= 2) {
-      Alert.alert(
+      showAlert(
         "Badge Limit Reached",
         "You can only equip up to 2 badges at a time. Please unequip one badge first."
       );
@@ -305,6 +305,8 @@ const useStyles = makeStyles((colors) => ({
   grid: { paddingHorizontal: 16, paddingBottom: 95, flexDirection: "row", flexWrap: "wrap" },
   badgeSheet: {
     width: "100%",
+    // Without this, the image keeps its own height and pushes the badges off the screen
+    height: "auto",
     aspectRatio: 1376 / 768,
     borderRadius: 16,
     marginBottom: 16,
@@ -329,6 +331,8 @@ const useStyles = makeStyles((colors) => ({
   sectionNote: { color: colors.muted, fontSize: 12, fontWeight: "600", textAlign: "center", marginBottom: 4 },
   premiumSheet: {
     width: "100%",
+    // Without this, the image keeps its own height and pushes the badges off the screen
+    height: "auto",
     aspectRatio: 1376 / 768,
     borderRadius: 16,
     marginBottom: 12,

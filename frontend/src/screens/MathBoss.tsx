@@ -14,7 +14,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mathBossApi, BossChallenge, BossResult } from "@/src/api/admin";
 import { IconButton, PrimaryButton } from "@/src/components/ui";
 import { playSound } from "@/src/game/sounds";
-import { LocalProfile } from "@/src/game/types";
+import { elapsedMs, recordForCoach } from "@/src/game/coachRecording";
+import { LocalProfile, QuestionAttempt } from "@/src/game/types";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -160,6 +161,13 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
     return () => { mounted = false; };
   }, [level, playerName, wins]);
 
+  // Answers for the Coach, saved when the battle ends
+  const attemptsRef = useRef<QuestionAttempt[]>([]);
+  const questionStartedRef = useRef(0);
+  useEffect(() => {
+    if (phase === "battle") questionStartedRef.current = Date.now();
+  }, [phase, questionIndex]);
+
   const finishBattleRef = useRef<(finalCorrect: number, totalAnswered: number) => void>(() => {});
 
   // Timer loop in battle phase
@@ -196,6 +204,17 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
     setSelectedOption(opt);
     const isRight = Number(opt) === currentQuestion.answer;
     setIsCorrectFeedback(isRight);
+    attemptsRef.current.push({
+      prompt: currentQuestion.prompt,
+      player_answer: opt,
+      correct_answer: String(currentQuestion.answer),
+      is_correct: isRight,
+      topic: "mixed",
+      difficulty: Math.min(5, level),
+      response_time_ms: elapsedMs(questionStartedRef.current),
+      game_mode: "boss",
+      timestamp: new Date().toISOString(),
+    });
 
     if (isRight) {
       setScore((s) => s + 1);
@@ -227,6 +246,9 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
   const finishBattle = async (finalCorrect: number, totalAnswered: number) => {
     const total = challenge?.questions.length || 20;
     const won = finalCorrect >= Math.ceil(total * 0.55); // 11 out of 20 to win
+
+    recordForCoach(profile, attemptsRef.current, "boss");
+    attemptsRef.current = [];
 
     // Play sounds
     if (won) {

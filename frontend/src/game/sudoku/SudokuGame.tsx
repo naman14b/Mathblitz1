@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
     useSharedValue,
     useAnimatedStyle,
@@ -20,6 +21,7 @@ import type {
 import { SUDOKU_CATALOGUE } from "@/src/game/sudoku/catalogue";
 import { generateSudoku } from "@/src/game/sudoku/engine";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
+import { showAlert } from "@/src/utils/alert";
 import { makeStyles, useTheme } from "@/src/theme";
 import { TokenFlyAnimation, TokenFlyRef } from "@/src/components/TokenFlyAnimation";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
@@ -31,7 +33,7 @@ type SudokuGameProps = {
     difficulty: SudokuDifficulty;
     gameNumber: number;
     onBack: () => void;
-    onComplete: (puzzleId: string, mistakes: number, elapsedSeconds: number) => void;
+    onComplete: (puzzleId: string, mistakes: number, elapsedSeconds: number, playAgain: boolean) => void;
 };
 
 export function SudokuGame({
@@ -43,6 +45,7 @@ export function SudokuGame({
 }: SudokuGameProps) {
     const { colors } = useTheme();
     const styles = useStyles();
+    const insets = useSafeAreaInsets();
 
     const puzzle = useMemo<SudokuPuzzle>(() => {
         // Generating a puzzle can freeze the screen for seconds, so use the bundled one.
@@ -169,12 +172,15 @@ export function SudokuGame({
         }
     }, [isComplete, hasWon, timeLimit, secondsLeft, profile.settings.sound, profile.settings.vibration]);
 
-    const handleClaimVictory = () => {
+    const saveWin = (playAgain: boolean) => {
         const currentElapsed = finalElapsed > 0 ? finalElapsed : Math.max(1, timeLimit - secondsLeft);
-        onComplete(puzzle.id, mistakes, currentElapsed);
+        onComplete(puzzle.id, mistakes, currentElapsed, playAgain);
     };
 
+    const handleClaimVictory = () => saveWin(false);
+
     const handlePlayAgain = () => {
+        if (hasWon) saveWin(true);
         setGrid(puzzle.puzzle.map(row => [...row]));
         setSelected(null);
         setMistakes(0);
@@ -188,6 +194,7 @@ export function SudokuGame({
         setFinalElapsed(0);
     };
 
+    const alreadyRewarded = Boolean(profile.completedSudoku?.[puzzle.id]);
     const starsEarned = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
 
     const handleNumberPress = (number: number, event: any) => {
@@ -281,7 +288,7 @@ export function SudokuGame({
                 setSecondsLeft(60);
             });
             if (!shown && !rewarded) {
-                Alert.alert(
+                showAlert(
                     "Ad Unavailable",
                     "No ad is ready right now. Please try again in a moment."
                 );
@@ -301,7 +308,7 @@ export function SudokuGame({
                 handleHint();
             });
             if (!shown && !rewarded) {
-                Alert.alert(
+                showAlert(
                     "Ad Unavailable",
                     "No ad is ready right now. Please try again in a moment."
                 );
@@ -320,7 +327,7 @@ export function SudokuGame({
             <TokenFlyAnimation ref={tokenFlyRef} />
             <ComboDisplay combo={combo} />
 
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
                 <Pressable
                     onPress={hasWon ? handleClaimVictory : onBack}
                     style={styles.backButton}
@@ -391,7 +398,7 @@ export function SudokuGame({
                             </View>
                             <View style={styles.victoryStatCard}>
                                 <Text style={styles.victoryStatLabel}>🪙 Reward</Text>
-                                <Text style={styles.victoryStatVal}>+5 Tokens</Text>
+                                <Text style={styles.victoryStatVal}>{alreadyRewarded ? "Already earned" : "+5 Tokens"}</Text>
                             </View>
                         </View>
 
@@ -402,7 +409,7 @@ export function SudokuGame({
                                 style={[styles.endPrimaryBtn, { backgroundColor: "#FBBF24" }]}
                             >
                                 <Ionicons name="arrow-forward-circle" size={22} color="#0F172A" />
-                                <Text style={[styles.endPrimaryBtnText, { color: "#0F172A" }]}>Claim & Continue</Text>
+                                <Text style={[styles.endPrimaryBtnText, { color: "#0F172A" }]}>{alreadyRewarded ? "Continue" : "Claim & Continue"}</Text>
                             </Pressable>
 
                             <Pressable
@@ -459,7 +466,7 @@ export function SudokuGame({
                 </View>
             ) : (
                 <ScrollView
-                    contentContainerStyle={styles.content}
+                    contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 36 }]}
                     showsVerticalScrollIndicator={false}
                 >
                     <BlitzEnergyBar energy={blitzEnergy} isBlitzMode={isBlitzMode} />

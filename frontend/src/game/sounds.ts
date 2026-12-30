@@ -77,8 +77,15 @@ function triggerPlayer(key: SoundKey): void {
   }
 }
 
+// Follows the Sound effects setting, so that no screen has to check it
+let soundEnabled = true;
+
+export function setSoundEnabled(value: boolean): void {
+  soundEnabled = value;
+}
+
 export function playSound(key: SoundKey, enabled: boolean = true): void {
-  if (!enabled) return;
+  if (!enabled || !soundEnabled) return;
   // Synchronous fast-path once preloaded (zero microtask latency)
   if (ready) {
     triggerPlayer(key);

@@ -26,6 +26,7 @@ export function migrateProfile(raw: unknown): LocalProfile {
     personalBest: typeof saved.personalBest === "number" ? Math.max(0, saved.personalBest) : 0,
     totalXp: typeof saved.totalXp === "number" ? Math.max(0, saved.totalXp) : 0,
     streak: typeof saved.streak === "number" ? Math.max(0, saved.streak) : 0,
+    bestStreak: Math.max(0, Number(saved.bestStreak) || 0, Number(saved.streak) || 0),
     streakMilestone: typeof saved.streakMilestone === "number" ? saved.streakMilestone : 3,
     lastPlayedDate: typeof saved.lastPlayedDate === "string" ? saved.lastPlayedDate : null,
     settings: {

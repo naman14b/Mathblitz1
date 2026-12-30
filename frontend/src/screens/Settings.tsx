@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Alert, Linking, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Linking, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -14,6 +14,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { AGE_GROUPS, AppSettings, AvatarId, AVATARS, LocalProfile } from "@/src/game/types";
 import { IconButton, PrimaryButton, ScreenTitle, SoftButton } from "@/src/components/ui";
+import { showAlert } from "@/src/utils/alert";
 import { makeStyles, useTheme } from "@/src/theme";
 import { showPrivacyOptionsForm } from "@/src/services/adMobService";
 
@@ -208,7 +209,7 @@ export function Settings({ profile, onSave, onBack, onAge, onReset, onChangeAvat
             onPress={async () => {
               const shown = await showPrivacyOptionsForm();
               if (!shown) {
-                Alert.alert(
+                showAlert(
                   "Ad Privacy Choices",
                   "FunGanit only serves family-friendly, non-personalized ads. All advertising complies with the Google Play Families Policy."
                 );
@@ -220,7 +221,7 @@ export function Settings({ profile, onSave, onBack, onAge, onReset, onChangeAvat
             <Ionicons name="chevron-forward" size={20} color={colors.muted} />
           </Pressable>
           <View style={styles.divider} />
-          <Pressable style={styles.linkRow} onPress={() => Alert.alert("About FunGanit", "A friendly 60-second maths challenge for every age.")}>
+          <Pressable style={styles.linkRow} onPress={() => showAlert("About FunGanit", "A friendly 60-second maths challenge for every age.")}>
             <Ionicons name="information-circle-outline" size={20} color={colors.info} />
             <Text style={styles.linkText}>About the game</Text>
             <Ionicons name="chevron-forward" size={20} color={colors.muted} />
@@ -228,7 +229,7 @@ export function Settings({ profile, onSave, onBack, onAge, onReset, onChangeAvat
         </View>
 
         <SoftButton
-          onPress={() => Alert.alert("Reset progress?", "This removes your personal best, XP and streak from this device.", [{ text: "Cancel", style: "cancel" }, { text: "Reset", style: "destructive", onPress: onReset }])}
+          onPress={() => showAlert("Reset progress?", "This removes your name, scores, streak, tokens, badges, and your Sudoku, Puzzle and Kingdom progress from this device.", [{ text: "Cancel", style: "cancel" }, { text: "Reset", style: "destructive", onPress: onReset }])}
           icon="trash-outline"
           style={styles.reset}
         >

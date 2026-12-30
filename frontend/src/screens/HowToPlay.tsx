@@ -26,7 +26,7 @@ const SECTIONS: Section[] = [
       "Rewards for a given age group can only be claimed once per day — replays after that give no tokens.",
       "Winning the 3-day streak challenge grants +20 tokens.",
       "Winning the 7-day streak challenge grants +30 tokens.",
-      "Coming soon: spend tokens to unlock Sudoku packs and Maths Puzzles.",
+      "Spend tokens to unlock more Sudoku games and Maths Puzzles.",
     ],
   },
   {
@@ -34,7 +34,7 @@ const SECTIONS: Section[] = [
     title: "Streaks & challenges",
     bullets: [
       "Play daily to grow your streak — miss a day and it resets to 1.",
-      "Streak of 3 unlocks the Quickfire image challenges.",
+      "Streak of 3 unlocks the Quickfire challenges.",
       "Streak of 7 unlocks the Blitz Master challenges.",
       "The home dashboard shows how many days you still need — one more play a day and you're closer!",
     ],

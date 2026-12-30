@@ -15,7 +15,7 @@ import {
 import { Image as ExpoImage } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as Haptics from "expo-haptics";
+import * as Haptics from "@/src/utils/haptics";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -30,9 +30,10 @@ import { submitLocalLevelResult } from "../game/journey/storage";
 import { JourneyLevelCompleteModal } from "./JourneyLevelCompleteModal";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { playSound } from "@/src/game/sounds";
-import { LocalProfile } from "@/src/game/types";
+import { LocalProfile, QuestionAttempt } from "@/src/game/types";
 import { getLevelImage } from "@/src/game/levelAssets";
 import { showRewardedAd } from "@/src/services/ads";
+import { elapsedMs, recordForCoach } from "@/src/game/coachRecording";
 
 interface JourneyPlayScreenProps {
   levelId: number;
@@ -87,6 +88,13 @@ export function JourneyPlayScreen({
   const isGameOverRef = useRef(false);
   const hasUsedReviveRef = useRef(false);
 
+  // Answers for the Coach, saved when the level ends
+  const attemptsRef = useRef<QuestionAttempt[]>([]);
+  const questionStartedRef = useRef(0);
+  useEffect(() => {
+    questionStartedRef.current = Date.now();
+  }, [currentIndex, questions]);
+
   // Boss health tracker
   const [bossHealth, setBossHealth] = useState(levelDef.questionCount);
 
@@ -129,6 +137,7 @@ export function JourneyPlayScreen({
     setIsLoadingAd(false);
     setHasUsedRevive(false);
 
+    attemptsRef.current = [];
     correctCountRef.current = 0;
     scoreRef.current = 0;
     timeTakenRef.current = 0;
@@ -151,6 +160,8 @@ export function JourneyPlayScreen({
       setShowReviveModal(false);
       setIsLoadingAd(false);
       if (timerRef.current) clearInterval(timerRef.current);
+      recordForCoach(profile, attemptsRef.current, "kingdom");
+      attemptsRef.current = [];
 
       const resolvedCorrect = typeof finalCorrect === "number" ? finalCorrect : correctCountRef.current;
       const resolvedScore = typeof finalScore === "number" ? finalScore : scoreRef.current;
@@ -199,7 +210,7 @@ export function JourneyPlayScreen({
         });
       }
     },
-    [profile.playerName, levelId, questions.length, onUpdateProfile]
+    [profile, levelId, world.id, questions.length, onUpdateProfile]
   );
 
   // Trigger Revive Modal or Level End
@@ -307,6 +318,19 @@ export function JourneyPlayScreen({
         isCorrect,
       },
     ]);
+
+    attemptsRef.current.push({
+      prompt: currentQ.prompt,
+      player_answer: chosenChoice?.label ?? String(choiceValue),
+      correct_answer: currentQ.choices.find((c) => String(c.value) === String(currentQ.correctAnswer))?.label ?? String(currentQ.correctAnswer),
+      is_correct: isCorrect,
+      topic: currentQ.concept,
+      subtopic: currentQ.subtopic,
+      difficulty: currentQ.cognitiveLoadScore,
+      response_time_ms: elapsedMs(questionStartedRef.current),
+      game_mode: "kingdom",
+      timestamp: new Date().toISOString(),
+    });
 
     let nextCorrect = correctCountRef.current;
     let nextScore = scoreRef.current;

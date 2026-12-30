@@ -24,7 +24,7 @@ import Animated, {
   Easing,
   runOnJS,
 } from "react-native-reanimated";
-import * as Haptics from "expo-haptics";
+import * as Haptics from "@/src/utils/haptics";
 import { playSound } from "@/src/game/sounds";
 
 const KINGDOM_LOADING_IMAGE = require("@/assets/images/kingdom-loading.jpg");

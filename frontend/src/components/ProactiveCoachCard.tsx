@@ -3,7 +3,7 @@
  * Displays actionable AI Coach insights on the Home screen when a mathematical weakness or regression is detected.
  */
 import { Ionicons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
+import * as Haptics from "@/src/utils/haptics";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown, FadeOutUp } from "react-native-reanimated";

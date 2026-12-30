@@ -4,11 +4,10 @@
  * Math Profile Dashboard + 5-Step Interactive Guided Lesson (Understand -> Example -> Your Turn -> Feedback -> Challenge & Growth)
  */
 import { Ionicons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
-import React, { useEffect, useState } from "react";
+import * as Haptics from "@/src/utils/haptics";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -31,6 +30,7 @@ import {
 } from "../game/types";
 import { getPlayerId } from "@/src/game/playerId";
 import { makeStyles, useTheme } from "../theme";
+import { showAlert } from "../utils/alert";
 import { useBackHandler } from "../utils/useBackHandler";
 
 type AICoachScreenProps = {
@@ -55,6 +55,7 @@ export function AICoachScreen({
   const [loading, setLoading] = useState(true);
   const [learningProfile, setLearningProfile] = useState<LearningProfile | null>(null);
   const [showDebugModal, setShowDebugModal] = useState(false);
+  const hasLoadedRef = useRef(false);
 
   // Active Session State
   const [activeSession, setActiveSession] = useState<CoachingSessionData | null>(null);
@@ -85,15 +86,18 @@ export function AICoachScreen({
     return true;
   });
 
-  // Load player math profile on mount
+  // Load the player's results each time the tab opens, because it stays mounted
   useEffect(() => {
+    if (!isActive) return;
     let isMounted = true;
     const fetchProfileAndStart = async () => {
-      setLoading(true);
+      // Later visits refresh in the background
+      if (!hasLoadedRef.current || initialConceptId) setLoading(true);
       const playerId = getPlayerId();
       const prof = await aiCoachApi.getProfile(playerId);
       if (isMounted) {
         setLearningProfile(prof);
+        hasLoadedRef.current = true;
       }
 
       // If opened with a specific concept target, initiate coaching session
@@ -106,6 +110,9 @@ export function AICoachScreen({
         if (isMounted) {
           setActiveSession(session);
           setCurrentStep(1);
+          setSelectedPracticeIndex(0);
+          setSelectedAnswer(null);
+          setFeedbackData(null);
         }
       }
       if (isMounted) setLoading(false);
@@ -115,7 +122,7 @@ export function AICoachScreen({
     return () => {
       isMounted = false;
     };
-  }, [initialConceptId, profile.playerName]);
+  }, [initialConceptId, isActive, profile.playerName]);
 
   const handleStartTargetedSession = async (conceptId: string) => {
     if (loading) return;
@@ -174,11 +181,12 @@ export function AICoachScreen({
       setCurrentStep(5);
     } else {
       // Session Completed
-      Alert.alert(
-        "🎉 Concept Mastered!",
-        feedbackData?.mastery_delta
-          ? `You improved your mastery by +${feedbackData.mastery_delta}%! Keep up the sharp math work!`
-          : "Keep up the sharp math work!",
+      const mastered = Boolean(feedbackData?.is_correct);
+      showAlert(
+        mastered ? "🎉 Lesson complete!" : "Lesson complete",
+        mastered
+          ? `Great work! Your mastery is now ${Math.round(feedbackData?.mastery_after ?? 0)}%.`
+          : "This one is tricky. Practise it again soon to make it stick.",
         [
           {
             text: "Back to Dashboard",
@@ -461,9 +469,11 @@ export function AICoachScreen({
                   <Text style={styles.masteryBefore}>{feedbackData.mastery_before}%</Text>
                   <Ionicons name="arrow-forward" size={18} color="#FF6B00" />
                   <Text style={styles.masteryAfter}>{feedbackData.mastery_after}%</Text>
-                  <View style={styles.deltaBadge}>
-                    <Text style={styles.deltaBadgeText}>+{feedbackData.mastery_delta}%</Text>
-                  </View>
+                  {feedbackData.mastery_delta > 0 ? (
+                    <View style={styles.deltaBadge}>
+                      <Text style={styles.deltaBadgeText}>+{feedbackData.mastery_delta}%</Text>
+                    </View>
+                  ) : null}
                 </View>
               </View>
 
@@ -549,11 +559,15 @@ export function AICoachScreen({
           <Text style={styles.dashboardTitle}>Math Profile & Coach</Text>
           <Text style={styles.dashboardSub}>Adaptive Learning Intelligence</Text>
         </View>
-        <IconButton
-          name="bug-outline"
-          label="Debug diagnostics"
-          onPress={() => setShowDebugModal(true)}
-        />
+        {__DEV__ ? (
+          <IconButton
+            name="bug-outline"
+            label="Debug diagnostics"
+            onPress={() => setShowDebugModal(true)}
+          />
+        ) : (
+          <View style={{ width: 44 }} />
+        )}
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
