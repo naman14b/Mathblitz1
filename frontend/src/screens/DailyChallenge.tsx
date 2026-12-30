@@ -14,6 +14,8 @@ import { elapsedMs, recordForCoach } from "@/src/game/coachRecording";
 import type { LocalProfile, QuestionAttempt } from "@/src/game/types";
 import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
+import { SnakeChaseVideo } from "@/src/components/SnakeChaseVideo";
+import { SnakeEnding } from "@/src/components/SnakeEnding";
 
 type Props = {
   profile: LocalProfile;
@@ -76,6 +78,8 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
   const [wrongCount, setWrongCount] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(DURATION_SECONDS);
   const [gameStatus, setGameStatus] = useState<"playing" | "won" | "lost">("playing");
+  // The escape or jail clip plays before the result card opens
+  const [endingDone, setEndingDone] = useState(false);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean | null>(null);
 
@@ -269,6 +273,7 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
 
   return (
     <View style={styles.root}>
+      <SnakeChaseVideo state={gameStatus === "playing" ? "chase" : gameStatus === "won" ? "win" : "jail"} />
       <ComboCelebration combo={combo} />
       <GameBackGuard onLeave={onBack} onBackWhenOver={gameStatus === "playing" ? undefined : leave} />
 
@@ -417,8 +422,12 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
           </View>
         )}
 
+        {gameStatus !== "playing" && !endingDone && (
+          <SnakeEnding testID="daily-skip-ending" won={hasWon} onDone={() => setEndingDone(true)} />
+        )}
+
         {/* Win Screen Overlay */}
-        {gameStatus === "won" && (
+        {gameStatus === "won" && endingDone && (
           <View style={styles.resultContainer}>
             <View style={styles.resultCardWin}>
               <View style={styles.resultIconOrbWin}>
@@ -452,7 +461,7 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
         )}
 
         {/* Loss Screen Overlay */}
-        {gameStatus === "lost" && (
+        {gameStatus === "lost" && endingDone && (
           <View style={styles.resultContainer}>
             <View style={styles.resultCardLoss}>
               <View style={styles.resultIconOrbLoss}>
@@ -481,6 +490,7 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
                     setCombo(0);
                     setSecondsLeft(DURATION_SECONDS);
                     setGameStatus("playing");
+                    setEndingDone(false);
                     setSelectedOption(null);
                     setIsAnswerCorrect(null);
                     setQuestion(createQuestion());
@@ -513,6 +523,7 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
+    zIndex: 10,
     paddingHorizontal: 18,
     justifyContent: "space-between",
   },
