@@ -153,7 +153,7 @@ export function FriendChallenge({ profile, onBack, onFinished }: Props) {
             <Text testID="friend-code" selectable style={styles.code}>{myCode}</Text>
             <Text style={styles.sub}>
               {!mine
-                ? "They play the same questions as you, now or later."
+                ? "They play the same questions as you, now or later. The most right answers wins. If you tie, the faster player wins."
                 : friend
                   ? "When your friend enters this code, they see both scores."
                   : "This new code has your score in it. When your friend sends a code back, enter it to see who won."}
