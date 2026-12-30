@@ -20,7 +20,7 @@ const SOURCES: Record<AnimationState, number> = {
   jail: JAIL_VIDEO,
 };
 
-function NativeDailyChallengeVideo({ state, onAnimationEnd }: Props) {
+function NativeSnakeChaseVideo({ state, onAnimationEnd }: Props) {
   // The clip the player was created with. Keeping it fixed stops the player from
   // being recreated, which would interrupt the chase loop.
   const [initialState] = useState(state);
@@ -111,7 +111,7 @@ class VideoErrorBoundary extends React.Component<{ children: React.ReactNode }, 
     return { hasError: true };
   }
   componentDidCatch(error: any) {
-    console.warn("DailyChallenge video encountered an error, falling back to static backdrop:", error);
+    console.warn("Snake chase video encountered an error, falling back to static backdrop:", error);
   }
   render() {
     if (this.state.hasError) {
@@ -121,7 +121,7 @@ class VideoErrorBoundary extends React.Component<{ children: React.ReactNode }, 
   }
 }
 
-function WebDailyChallengeVideo({ state, onAnimationEnd }: Props) {
+function WebSnakeChaseVideo({ state, onAnimationEnd }: Props) {
   const chaseRef = useRef<HTMLVideoElement | null>(null);
   const winRef = useRef<HTMLVideoElement | null>(null);
   const jailRef = useRef<HTMLVideoElement | null>(null);
@@ -245,14 +245,14 @@ function WebDailyChallengeVideo({ state, onAnimationEnd }: Props) {
   );
 }
 
-export function DailyChallengeVideo(props: Props) {
+export function SnakeChaseVideo(props: Props) {
   if (Platform.OS === "web") {
-    return <WebDailyChallengeVideo {...props} />;
+    return <WebSnakeChaseVideo {...props} />;
   }
 
   return (
     <VideoErrorBoundary>
-      <NativeDailyChallengeVideo {...props} />
+      <NativeSnakeChaseVideo {...props} />
     </VideoErrorBoundary>
   );
 }

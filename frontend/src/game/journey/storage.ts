@@ -5,18 +5,19 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { PlayerJourneyState, LevelResultData, StarRating, WorldId } from "./types";
 import { getWorldForLevel, getLevelDef } from "./worlds";
+import { localDateString, yesterdayDateString } from "@/src/utils/dates";
 
 const JOURNEY_STATE_STORAGE_KEY = "mathblitz_journey_state_v1";
 const JOURNEY_SYNC_QUEUE_KEY = "mathblitz_journey_sync_queue_v1";
 
-const getTodayDateStr = () => new Date().toISOString().split("T")[0];
+const getTodayDateStr = () => localDateString();
 
 const getMondayDateStr = () => {
   const d = new Date();
   const day = d.getDay();
   const diff = d.getDate() - day + (day === 0 ? -6 : 1);
   const monday = new Date(d.setDate(diff));
-  return monday.toISOString().split("T")[0];
+  return localDateString(monday);
 };
 
 export const DEFAULT_JOURNEY_STATE: PlayerJourneyState = {
@@ -86,7 +87,7 @@ export async function loadJourneyState(): Promise<PlayerJourneyState> {
 
     // Refresh daily quest if date changed
     if (state.dailyJourney.date !== today) {
-      const yesterday = new Date(Date.now() - 86400000).toISOString().split("T")[0];
+      const yesterday = yesterdayDateString();
       const streakKept = state.dailyJourney.lastQualifyingDate === yesterday;
 
       state.dailyJourney = {
@@ -144,6 +145,37 @@ export interface LevelSubmissionPayload {
   completedAt: string;
 }
 
+/** Share of answers that must be right to clear a level. */
+export const LEVEL_CLEAR_ACCURACY = 0.75;
+
+/**
+ * Scores a 60-second Blitz as a Kingdom speed gate level.
+ * Accuracy is measured over at least the level's own number of questions, so one
+ * lucky answer can't clear it. Time is the pace for that many questions, which keeps
+ * the level's three-star time limit meaningful.
+ */
+export async function submitSpeedGateResult(
+  playerId: string,
+  levelId: number,
+  blitz: { score: number; correct: number; answered: number }
+) {
+  const { questionCount } = getLevelDef(levelId);
+  const totalQuestions = Math.max(blitz.answered, questionCount);
+  const { resultData, xpDelta, tokensDelta } = await submitLocalLevelResult(playerId, {
+    levelId,
+    score: blitz.score,
+    correctAnswers: blitz.correct,
+    totalQuestions,
+    timeTakenSeconds: Math.round((60 * questionCount) / totalQuestions),
+  });
+  return {
+    cleared: resultData.completed,
+    correctNeeded: Math.ceil(questionCount * LEVEL_CLEAR_ACCURACY),
+    xpDelta,
+    tokensDelta,
+  };
+}
+
 export async function submitLocalLevelResult(
   playerId: string,
   result: {
@@ -164,7 +196,7 @@ export async function submitLocalLevelResult(
   const world = getWorldForLevel(result.levelId);
 
   const accuracy = result.totalQuestions > 0 ? result.correctAnswers / result.totalQuestions : 0;
-  const isCompleted = accuracy >= 0.75; // At least 75% accuracy to clear level
+  const isCompleted = accuracy >= LEVEL_CLEAR_ACCURACY; // At least 75% accuracy to clear level
 
   // Star calculation
   let stars: StarRating = 0;

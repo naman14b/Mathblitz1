@@ -21,7 +21,7 @@ function generateChain(level) {
     
     // Difficulty logic
     const difficulty = Math.ceil(level / 12.5); // 1 to 4
-    const length = 5 + Math.floor(level / 5); // 5 to 15
+    const length = Math.min(8, 5 + Math.floor(level / 5)); // The 9x9 board holds at most 8 equations
     let currentVal = getRandomInt(1, 10 * difficulty);
     
     let r = 0;
@@ -39,11 +39,14 @@ function generateChain(level) {
         
         // Ensure nice numbers
         if (op === '/') {
-            num = getRandomInt(1, 5 * difficulty);
-            res = currentVal;
-            currentVal = res * num; // Backwards to avoid fractions
-            // Update the previous result cell to match the new currentVal
-            grid[r][c].value = currentVal.toString();
+            // Pick a divisor of the current value. Changing the value instead
+            // would make the previous equation false.
+            const divisors = [];
+            for (let d = 2; d <= 5 * difficulty; d++) {
+                if (currentVal % d === 0) divisors.push(d);
+            }
+            num = divisors.length > 0 ? divisors[getRandomInt(0, divisors.length - 1)] : 1;
+            res = currentVal / num;
         } else if (op === '*') {
             num = getRandomInt(1, 5 * difficulty);
             res = currentVal * num;

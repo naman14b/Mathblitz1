@@ -1,37 +1,27 @@
-import { ComponentProps, useEffect, useMemo, useRef, useState } from "react";
+import { ComponentProps, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { DailyChallengeVideo } from "@/src/components/DailyChallengeVideo";
+import { GameBackGuard } from "@/src/components/GameBackGuard";
+import { SnakeChaseVideo } from "@/src/components/SnakeChaseVideo";
+import { VideoTheme } from "@/src/components/VideoTheme";
 import { isChallengePassed } from "@/src/game/challenges";
 import { ChallengeGame } from "@/src/screens/ChallengeGame";
-import { ThemeContext, getThemeColors, useTheme } from "@/src/theme";
 
 type Props = Omit<ComponentProps<typeof ChallengeGame>, "rapidFire">;
 type Summary = Parameters<Props["onFinish"]>[0];
 
-// Same length as the Daily Challenge ending; both ending clips fit inside it.
+// Both ending clips fit inside this.
 const ENDING_MS = 5200;
 
 /**
  * Rapid Fire: the snake chases the child in a loop behind the questions. When the
  * round ends, the child is jailed (loss) or jumps to the other side (win) before
- * the results open.
+ * the results open. This is the only mode that uses the snake video.
  */
 export function RapidFireChallenge({ onFinish, ...gameProps }: Props) {
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
   const [summary, setSummary] = useState<Summary | null>(null);
   const reported = useRef(false);
-
-  // The video is dark in every theme, so the text on top of it is always light.
-  const videoTheme = useMemo(
-    () => ({
-      ...theme,
-      isNight: true,
-      colors: { ...getThemeColors(theme.themeId, true), surface: "transparent", muted: "#E2E8F0" },
-    }),
-    [theme]
-  );
 
   const showResults = () => {
     if (!summary || reported.current) return;
@@ -53,15 +43,16 @@ export function RapidFireChallenge({ onFinish, ...gameProps }: Props) {
 
   return (
     <View style={styles.root}>
-      <DailyChallengeVideo state={!summary ? "chase" : won ? "win" : "jail"} />
+      <SnakeChaseVideo state={!summary ? "chase" : won ? "win" : "jail"} />
       {!summary ? (
-        <ThemeContext.Provider value={videoTheme}>
+        <VideoTheme>
           <View style={styles.game}>
             <ChallengeGame {...gameProps} rapidFire onFinish={setSummary} />
           </View>
-        </ThemeContext.Provider>
+        </VideoTheme>
       ) : (
         <View style={[styles.ending, { paddingBottom: insets.bottom + 24 }]}>
+          <GameBackGuard onLeave={gameProps.onBack} onBackWhenOver={showResults} />
           <View style={[styles.badge, won ? styles.badgeWin : styles.badgeLoss]}>
             <Text style={styles.badgeText}>
               {won ? "🏃‍♂️ You escaped to the other side!" : "⛓️ Captured! Trapped in jail..."}

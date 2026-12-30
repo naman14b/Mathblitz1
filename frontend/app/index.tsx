@@ -27,7 +27,7 @@ import { Leaderboards } from "@/src/screens/Leaderboards";
 import { ChallengeTier } from "@/src/api/types";
 import { leaderboardApi } from "@/src/api/admin";
 import { loadProfile, resetProfile, saveProfile } from "@/src/game/storage";
-import { loadJourneyState } from "@/src/game/journey/storage";
+import { loadJourneyState, submitSpeedGateResult } from "@/src/game/journey/storage";
 import { checkAchievements, applyAchievements } from "@/src/game/achievements";
 import { MathBossScreen } from "@/src/screens/MathBoss";
 import { AICoachScreen } from "@/src/screens/AICoachScreen";
@@ -39,6 +39,9 @@ import { ThemeContext, getThemeColors, isNightTime, makeStyles, useTheme } from 
 import { SurrealBackground } from "@/src/components/SurrealBackground";
 import { initAdMob, updateAdMobAudienceForAge } from "@/src/services/adMobService";
 import { preloadSounds } from "@/src/game/sounds";
+import { ConfirmDialog } from "@/src/components/ConfirmDialog";
+import { localDateString, yesterdayDateString } from "@/src/utils/dates";
+import { useBackHandler } from "@/src/utils/useBackHandler";
 
 type Screen =
   | "splash"
@@ -162,6 +165,19 @@ const useStyles = makeStyles((colors) => ({
   },
 }));
 
+// Where Android's back button goes. Screens that aren't listed handle it themselves
+// (games, the Coach and name entry) or let it close the app (splash and home).
+const BACK_TARGETS: Partial<Record<Screen, Screen>> = {
+  settings: "home",
+  howto: "home",
+  "theme-store": "home",
+  "journey-map": "home",
+  "sudoku-hub": "home",
+  "puzzles-hub": "home",
+  leaderboards: "home",
+  achievements: "home",
+};
+
 const GAME_SCREENS = new Set<Screen>([
   "game",
   "challenge",
@@ -228,6 +244,9 @@ export default function Index() {
   const [selectedMathsPuzzle, setSelectedMathsPuzzle] = useState<number | null>(null);
   const [selectedCoachConcept, setSelectedCoachConcept] = useState<string | null>(null);
   const [selectedJourneyLevel, setSelectedJourneyLevel] = useState<number>(1);
+
+  // Kingdom level that the current Blitz was started from, if any
+  const [speedGateLevel, setSpeedGateLevel] = useState<number | null>(null);
 
   const [pendingBossNextScreen, setPendingBossNextScreen] = useState<Screen>("home");
 
@@ -386,11 +405,13 @@ export default function Index() {
     const next = { ...profile, hasOnboarded: true, ageGroup };
     setProfile(next); await saveProfile(next); setScreen("home");
   };
-  const startGame = async () => {
-    const today = new Date().toISOString().slice(0, 10);
+  const startGame = async (gateLevel: number | null = null) => {
+    setSpeedGateLevel(gateLevel);
+    const today = localDateString();
     const previous = profile.lastPlayedDate;
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    const streak = previous === today ? profile.streak : previous === yesterday ? profile.streak + 1 : 1;
+    const yesterday = yesterdayDateString();
+    // Older versions saved UTC dates, which can be a day ahead of the local one
+    const streak = previous && previous >= today ? profile.streak : previous === yesterday ? profile.streak + 1 : 1;
     // Advance streak milestone when current one is reached
     let nextMilestone = profile.streakMilestone ?? 3;
     if (streak >= nextMilestone) {
@@ -403,17 +424,23 @@ export default function Index() {
     setProfile(next); await saveProfile(next); setScreen("game");
   };
   const finishGame = async (gameResult: Omit<GameResult, "personalBest">) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateString();
     const isBest = gameResult.score > profile.personalBest;
     const best = Math.max(profile.personalBest, gameResult.score);
     const tokenGain = gameResult.tokensClaimed ? Math.max(0, gameResult.tokens) : 0;
     const speedClaims = { ...profile.speedClaims };
     if (gameResult.tokensClaimed && profile.ageGroup) speedClaims[profile.ageGroup] = today;
     let next = { ...profile, personalBest: best, totalXp: profile.totalXp + gameResult.xp, tokens: profile.tokens + tokenGain, speedClaims };
+    let speedGate: GameResult["speedGate"];
+    if (speedGateLevel !== null) {
+      const gate = await submitSpeedGateResult(profile.playerName || "player_local", speedGateLevel, gameResult);
+      speedGate = { levelId: speedGateLevel, cleared: gate.cleared, correctNeeded: gate.correctNeeded };
+      next = { ...next, totalXp: next.totalXp + gate.xpDelta, tokens: next.tokens + gate.tokensDelta };
+    }
     // Check achievements
     const newAch = checkAchievements(next, { gameResult: { score: gameResult.score, correct: gameResult.correct, answered: gameResult.answered, accuracy: gameResult.accuracy, bestCombo: gameResult.bestCombo ?? 0 } });
     if (newAch.length > 0) next = applyAchievements(next, newAch);
-    const complete = { ...gameResult, personalBest: best };
+    const complete = { ...gameResult, personalBest: best, speedGate };
     setResult(complete); setNewBest(isBest);
     // Submit to leaderboard
     if (profile.playerName && profile.ageGroup) {
@@ -422,7 +449,7 @@ export default function Index() {
     await processWinAndNavigate(next, "results");
   };
   const finishChallenge = async (summary: { tier: ChallengeTier; correct: number; total: number; xp: number }) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateString();
     const alreadyClaimed = profile.challengeClaims?.[summary.tier] === today;
     const passed = isChallengePassed(summary.correct, summary.total);
     const shouldGrant = !alreadyClaimed && passed;
@@ -446,7 +473,7 @@ export default function Index() {
   };
 
   const finishDailyChallenge = async (score: number) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateString();
 
     const alreadyCompleted =
       profile.dailyChallengeDate === today &&
@@ -465,6 +492,15 @@ export default function Index() {
       leaderboardApi.submit(profile.playerName, score, profile.ageGroup, "daily").catch(() => { });
     }
     await processWinAndNavigate(next, "home");
+  };
+
+  const isDailyRewardClaimed =
+    profile.dailyChallengeDate === localDateString() && profile.dailyChallengeCompleted;
+
+  const grantBonusTokens = async (amount: number) => {
+    const next = { ...profile, tokens: profile.tokens + amount };
+    setProfile(next);
+    await saveProfile(next);
   };
 
   const openLeaderboards = () => setScreen("leaderboards");
@@ -543,6 +579,15 @@ export default function Index() {
     await saveProfile(next);
   };
 
+  useBackHandler(() => {
+    let target = BACK_TARGETS[screen];
+    if (screen === "results") target = result?.speedGate ? "journey-map" : "home";
+    if (screen === "age" && profile.hasOnboarded) target = "home";
+    if (!target) return false;
+    setScreen(target);
+    return true;
+  });
+
   if (screen === "splash") {
     return (
       <ThemeContext.Provider value={themeContextValue}>
@@ -598,6 +643,8 @@ export default function Index() {
         finishGame={finishGame}
         finishChallenge={finishChallenge}
         finishDailyChallenge={finishDailyChallenge}
+        isDailyRewardClaimed={isDailyRewardClaimed}
+        grantBonusTokens={grantBonusTokens}
         openDailyChallenge={openDailyChallenge}
         openLeaderboards={openLeaderboards}
         updateSettings={updateSettings}
@@ -616,6 +663,7 @@ export default function Index() {
         chooseAge={chooseAge}
         processWinAndNavigate={processWinAndNavigate}
         onMathBossComplete={handleMathBossComplete}
+        onMathBossLeave={() => setScreen(pendingBossNextScreen)}
       />
     </ThemeContext.Provider>
   );
@@ -643,10 +691,12 @@ type AppShellProps = {
   setSelectedSudokuDifficulty: (d: SudokuDifficulty | null) => void;
   setSelectedSudokuLevel: (l: number | null) => void;
   setSelectedMathsPuzzle: (n: number | null) => void;
-  startGame: () => Promise<void>;
+  startGame: (gateLevel?: number | null) => Promise<void>;
   finishGame: (r: Omit<GameResult, "personalBest">) => Promise<void>;
   finishChallenge: (s: { tier: ChallengeTier; correct: number; total: number; xp: number }) => Promise<void>;
   finishDailyChallenge: (score: number) => Promise<void>;
+  isDailyRewardClaimed: boolean;
+  grantBonusTokens: (amount: number) => Promise<void>;
   openDailyChallenge: () => void;
   openLeaderboards: () => void;
   updateSettings: (s: AppSettings) => Promise<void>;
@@ -664,6 +714,7 @@ type AppShellProps = {
   chooseAge: (age: AgeGroupId) => Promise<void>;
   processWinAndNavigate: (p: LocalProfile, targetScreen: Screen) => Promise<void>;
   onMathBossComplete: (won: boolean, tokensChange: number) => Promise<void>;
+  onMathBossLeave: () => void;
 };
 
 function AppShell({
@@ -674,9 +725,10 @@ function AppShell({
   setScreen, setProfile, setResult, setNewBest, setChallengeTier,
   setSelectedSudokuDifficulty, setSelectedSudokuLevel, setSelectedMathsPuzzle,
   startGame, finishGame, finishChallenge, finishDailyChallenge, openDailyChallenge, openLeaderboards,
+  isDailyRewardClaimed, grantBonusTokens,
   updateSettings, reset, openChallenge,
   equipAchievementBadge, equipPremiumBadge, toggleEquipBadge, purchasePremiumBadge, activateTheme, purchaseTheme,
-  processWinAndNavigate, onMathBossComplete, changeAvatar, setChallengeRapidFire,
+  processWinAndNavigate, onMathBossComplete, onMathBossLeave, changeAvatar, setChallengeRapidFire,
 }: AppShellProps) {
   const { isNight } = useTheme();
   const showNavBar =
@@ -704,6 +756,7 @@ function AppShell({
                 ? "achievements"
                 : "home";
 
+  const [pendingUnlock, setPendingUnlock] = useState<{ name: string; cost: number; unlock: () => Promise<void> } | null>(null);
   const [visitedTabs, setVisitedTabs] = useState<Record<string, boolean>>({ home: true });
 
   useEffect(() => {
@@ -736,7 +789,7 @@ function AppShell({
           <Home
             profile={profile}
             isActive={screen === "home"}
-            onPlay={startGame}
+            onPlay={() => startGame()}
             onJourney={() => setScreen("journey-map")}
             onSettings={() => setScreen("settings")}
             onAge={() => setScreen("age")}
@@ -765,9 +818,7 @@ function AppShell({
               setSelectedJourneyLevel(lvl);
               setScreen("journey-play");
             }}
-            onSpeedGate={() => {
-              startGame();
-            }}
+            onSpeedGate={(levelId) => startGame(levelId)}
             onDailyChallenge={openDailyChallenge}
             onBackHome={() => setScreen("home")}
           />
@@ -779,7 +830,7 @@ function AppShell({
           <SudokuHub
             profile={profile}
             onBack={() => setScreen("home")}
-            onPlay={async (difficulty, level) => {
+            onPlay={(difficulty, level) => {
               const tier = SUDOKU_TIERS.find(
                 (item) => item.difficulty === difficulty,
               );
@@ -789,27 +840,35 @@ function AppShell({
               const id = `sudoku-${difficulty}-${level}`;
               const unlocked = level === 1 || isSudokuUnlocked(profile, id);
 
-              if (!unlocked) {
-                if (profile.tokens < tier.unlockCost) {
-                  return;
-                }
+              const play = () => {
+                setSelectedSudokuDifficulty(difficulty);
+                setSelectedSudokuLevel(level);
+                setScreen("sudoku-game");
+              };
 
-                const next = {
-                  ...profile,
-                  tokens: profile.tokens - tier.unlockCost,
-                  unlockedSudoku: {
-                    ...profile.unlockedSudoku,
-                    [id]: true,
-                  },
-                };
-
-                setProfile(next);
-                await saveProfile(next);
+              if (unlocked) {
+                play();
+                return;
               }
+              if (profile.tokens < tier.unlockCost) return;
 
-              setSelectedSudokuDifficulty(difficulty);
-              setSelectedSudokuLevel(level);
-              setScreen("sudoku-game");
+              setPendingUnlock({
+                name: `${tier.title} Sudoku ${level}`,
+                cost: tier.unlockCost,
+                unlock: async () => {
+                  const next = {
+                    ...profile,
+                    tokens: profile.tokens - tier.unlockCost,
+                    unlockedSudoku: {
+                      ...profile.unlockedSudoku,
+                      [id]: true,
+                    },
+                  };
+                  setProfile(next);
+                  await saveProfile(next);
+                  play();
+                },
+              });
             }}
           />
         </View>
@@ -820,25 +879,37 @@ function AppShell({
           <MathsPuzzlesHub
             profile={profile}
             onBack={() => setScreen("home")}
-            onPlay={async (level, unlockCost) => {
+            onPlay={(level, unlockCost) => {
               const unlocked = level === 1 || profile.unlockedMathsPuzzles?.[level];
 
-              if (!unlocked) {
-                if (profile.tokens < unlockCost) return;
-                const next = {
-                  ...profile,
-                  tokens: profile.tokens - unlockCost,
-                  unlockedMathsPuzzles: {
-                    ...profile.unlockedMathsPuzzles,
-                    [level]: true,
-                  },
-                };
-                setProfile(next);
-                await saveProfile(next);
-              }
+              const play = () => {
+                setSelectedMathsPuzzle(level);
+                setScreen("puzzle-game");
+              };
 
-              setSelectedMathsPuzzle(level);
-              setScreen("puzzle-game");
+              if (unlocked) {
+                play();
+                return;
+              }
+              if (profile.tokens < unlockCost) return;
+
+              setPendingUnlock({
+                name: `Maths Puzzle ${level}`,
+                cost: unlockCost,
+                unlock: async () => {
+                  const next = {
+                    ...profile,
+                    tokens: profile.tokens - unlockCost,
+                    unlockedMathsPuzzles: {
+                      ...profile.unlockedMathsPuzzles,
+                      [level]: true,
+                    },
+                  };
+                  setProfile(next);
+                  await saveProfile(next);
+                  play();
+                },
+              });
             }}
           />
         </View>
@@ -862,6 +933,7 @@ function AppShell({
           <AICoachScreen
             profile={profile}
             initialConceptId={selectedCoachConcept}
+            isActive={screen === "ai-coach"}
             onBack={() => {
               setSelectedCoachConcept(null);
               setScreen("home");
@@ -935,6 +1007,7 @@ function AppShell({
       return (
         <DailyChallenge
           onComplete={finishDailyChallenge}
+          rewardClaimed={isDailyRewardClaimed}
           onBack={() => setScreen("home")}
         />
       );
@@ -1070,6 +1143,7 @@ function AppShell({
         <MathBossScreen
           profile={profile}
           onComplete={onMathBossComplete}
+          onLeave={onMathBossLeave}
         />
       );
     }
@@ -1080,8 +1154,9 @@ function AppShell({
           result={result}
           isNewBest={newBest}
           tokenBalance={profile.tokens}
-          onAgain={startGame}
-          onHome={() => setScreen("home")}
+          onAgain={() => startGame(result.speedGate?.levelId ?? null)}
+          onGrantBonusTokens={grantBonusTokens}
+          onHome={() => setScreen(result.speedGate ? "journey-map" : "home")}
         />
       );
     }
@@ -1121,6 +1196,18 @@ function AppShell({
     <PhoneScreenWrapper isNight={isNight} paused={GAME_SCREENS.has(screen)}>
       {renderHubTabs()}
       {!isHubScreen && renderModalOrGame()}
+      <ConfirmDialog
+        visible={pendingUnlock !== null}
+        title={`Unlock ${pendingUnlock?.name ?? "this level"}?`}
+        message={`This costs ${pendingUnlock?.cost ?? 0} tokens. You have ${profile.tokens}.`}
+        confirmLabel={`Unlock for ${pendingUnlock?.cost ?? 0} tokens`}
+        cancelLabel="Not now"
+        onConfirm={() => {
+          setPendingUnlock(null);
+          pendingUnlock?.unlock();
+        }}
+        onCancel={() => setPendingUnlock(null)}
+      />
       {showNavBar && (
         <BottomNavBar
           currentTab={activeTab}

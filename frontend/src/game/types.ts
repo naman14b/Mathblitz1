@@ -63,6 +63,8 @@ export type GameResult = {
   personalBest: number;
   tokens: number;
   tokensClaimed: boolean;
+  /** Set when the Blitz was played as a Kingdom speed gate level. */
+  speedGate?: { levelId: number; cleared: boolean; correctNeeded: number };
 };
 
 export type ThemeMode = "auto" | "day" | "night";

@@ -13,6 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 import type { LocalProfile } from "@/src/game/types";
 import { MathsPuzzle, MathsGrid } from "./types";
 import { playSound } from "@/src/game/sounds";
+import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { makeStyles, useTheme } from "@/src/theme";
 import { TokenFlyAnimation, TokenFlyRef } from "@/src/components/TokenFlyAnimation";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
@@ -297,6 +298,10 @@ export function MathsPuzzleGame({
 
     return (
         <View style={styles.container}>
+            <GameBackGuard
+                onLeave={onBack}
+                onBackWhenOver={hasWon ? handleClaimVictory : secondsLeft === 0 ? onBack : undefined}
+            />
             <TokenFlyAnimation ref={tokenFlyRef} />
             <ComboDisplay combo={combo} />
 

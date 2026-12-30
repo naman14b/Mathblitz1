@@ -17,6 +17,7 @@ import { BrandMark, IconButton, ScreenTitle, SoftButton, StatTile } from "@/src/
 import { makeStyles, useTheme } from "@/src/theme";
 import { AdBanner } from "@/src/components/AdBanner";
 import { ProactiveCoachCard } from "@/src/components/ProactiveCoachCard";
+import { localDateString } from "@/src/utils/dates";
 import { aiCoachApi } from "@/src/api/aiCoach";
 
 type HomeProps = {
@@ -196,7 +197,7 @@ export function Home({
   const { colors, isNight, toggleThemeMode } = useTheme();
   const styles = useStyles();
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateString();
   const age = AGE_GROUPS.find((item) => item.id === profile.ageGroup);
   const days = Math.min(profile.streak, 7);
   const daysTo3 = Math.max(0, 3 - profile.streak);

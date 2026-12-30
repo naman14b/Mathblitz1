@@ -13,6 +13,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { AvatarId, AVATARS } from "@/src/game/types";
 import { BrandMark, PrimaryButton, ScreenTitle } from "@/src/components/ui";
+import { useBackHandler } from "@/src/utils/useBackHandler";
 import { makeStyles, useTheme } from "@/src/theme";
 
 type Step = "name" | "avatar";
@@ -25,6 +26,12 @@ export function NameEntry({ onSave }: { onSave: (name: string, avatar: AvatarId)
   const [name, setName] = useState("");
   const [step, setStep] = useState<Step>("name");
   const [selectedAvatar, setSelectedAvatar] = useState<AvatarId | null>(null);
+
+  useBackHandler(() => {
+    if (step !== "avatar") return false;
+    setStep("name");
+    return true;
+  });
 
   const handleNameContinue = () => {
     const trimmed = name.trim();

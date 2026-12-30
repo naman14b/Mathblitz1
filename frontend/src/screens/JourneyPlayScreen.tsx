@@ -27,6 +27,7 @@ import { getLevelDef, getWorldForLevel } from "../game/journey/worlds";
 import { JourneyQuestionEngine } from "../game/journey/questionEngine";
 import { submitLocalLevelResult } from "../game/journey/storage";
 import { JourneyLevelCompleteModal } from "./JourneyLevelCompleteModal";
+import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { playSound } from "@/src/game/sounds";
 import { LocalProfile } from "@/src/game/types";
 import { getLevelImage } from "@/src/game/levelAssets";
@@ -388,6 +389,7 @@ export function JourneyPlayScreen({
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <GameBackGuard onLeave={onBackToMap} onBackWhenOver={isGameOver || showReviveModal ? onBackToMap : undefined} />
       {/* Level Theme Artwork Background */}
       <ExpoImage
         source={levelThemeImage}
@@ -533,7 +535,14 @@ export function JourneyPlayScreen({
       </View>
 
       {/* Second Chance Revive Modal (+30s) */}
-      <Modal visible={showReviveModal} transparent animationType="fade">
+      <Modal
+        visible={showReviveModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isLoadingAd) handleFinishLevel();
+        }}
+      >
         <View style={styles.modalBackdrop}>
           <View style={styles.reviveCard}>
             <Text style={styles.reviveEmoji}>
@@ -632,7 +641,7 @@ class JourneyLevelCompleteModalBoundary extends React.Component<ModalBoundaryPro
   render() {
     if (this.state.hasError) {
       return (
-        <Modal visible transparent animationType="fade">
+        <Modal visible transparent animationType="fade" onRequestClose={this.props.onBackToMap}>
           <View style={fallbackModalStyles.backdrop}>
             <View style={fallbackModalStyles.card}>
               <Text style={fallbackModalStyles.emoji}>🏆</Text>

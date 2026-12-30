@@ -237,7 +237,7 @@ export function Settings({ profile, onSave, onBack, onAge, onReset, onChangeAvat
       </ScrollView>
 
       {/* Avatar Picker Modal */}
-      <Modal visible={showAvatarPicker} animationType="slide" transparent>
+      <Modal visible={showAvatarPicker} animationType="slide" transparent onRequestClose={() => setShowAvatarPicker(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
