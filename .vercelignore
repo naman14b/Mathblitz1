@@ -10,6 +10,7 @@ backend/tests
 release
 *.zip
 *.mp4
+!frontend/assets/videos/*.mp4
 *.aab
 *.apk
 *.log
