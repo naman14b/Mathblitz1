@@ -237,7 +237,7 @@ export function Home({
     ? `🎉 ${currentMilestone}-day milestone reached!`
     : `${daysToMilestone} day${daysToMilestone === 1 ? "" : "s"} to ${currentMilestone}-day goal`;
 
-  // Up to 2 equipped badges visible next to name
+  // Up to 2 equipped badges visible next to name, as icons only. Their names belong on the Badges page.
   const equippedBadgeIds = (profile.equippedBadges && profile.equippedBadges.length > 0)
     ? profile.equippedBadges.slice(0, 2)
     : ([profile.equippedAchievementBadge, profile.equippedPremiumBadge].filter(Boolean) as string[]);
@@ -368,20 +368,16 @@ export function Home({
                   const ach = ACHIEVEMENTS.find((a) => a.id === id);
                   if (ach) {
                     return (
-                      <View key={id} style={styles.equippedBadgePill}>
-                        <Text style={styles.equippedBadgeText}>
-                          {ach.emoji} {ach.title}
-                        </Text>
+                      <View key={id} accessible accessibilityLabel={`${ach.title} badge`} style={styles.equippedBadgePill}>
+                        <Text style={styles.equippedBadgeText}>{ach.emoji}</Text>
                       </View>
                     );
                   }
                   const prem = PREMIUM_BADGES.find((p) => p.id === id);
                   if (prem) {
                     return (
-                      <View key={id} style={[styles.equippedFramePill, { backgroundColor: prem.borderColor }]}>
-                        <Text style={styles.equippedFrameText}>
-                          ✨ {prem.name}
-                        </Text>
+                      <View key={id} accessible accessibilityLabel={`${prem.name} frame`} style={[styles.equippedFramePill, { backgroundColor: prem.borderColor }]}>
+                        <Text style={styles.equippedFrameText}>✨</Text>
                       </View>
                     );
                   }
@@ -859,13 +855,13 @@ const useStyles = makeStyles((colors: any) => ({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  equippedBadgeText: { color: colors.onSurface, fontSize: 11, fontWeight: "800" },
+  equippedBadgeText: { color: colors.onSurface, fontSize: 15, fontWeight: "800" },
   equippedFramePill: {
     borderRadius: 99,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  equippedFrameText: { color: "#FFFFFF", fontSize: 11, fontWeight: "900" },
+  equippedFrameText: { color: "#FFFFFF", fontSize: 15, fontWeight: "900" },
   streakCard: {
     borderRadius: 22,
     padding: 14,
