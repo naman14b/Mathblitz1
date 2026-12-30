@@ -5,18 +5,19 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { PlayerJourneyState, LevelResultData, StarRating, WorldId } from "./types";
 import { getWorldForLevel, getLevelDef } from "./worlds";
+import { localDateString, yesterdayDateString } from "@/src/utils/dates";
 
 const JOURNEY_STATE_STORAGE_KEY = "mathblitz_journey_state_v1";
 const JOURNEY_SYNC_QUEUE_KEY = "mathblitz_journey_sync_queue_v1";
 
-const getTodayDateStr = () => new Date().toISOString().split("T")[0];
+const getTodayDateStr = () => localDateString();
 
 const getMondayDateStr = () => {
   const d = new Date();
   const day = d.getDay();
   const diff = d.getDate() - day + (day === 0 ? -6 : 1);
   const monday = new Date(d.setDate(diff));
-  return monday.toISOString().split("T")[0];
+  return localDateString(monday);
 };
 
 export const DEFAULT_JOURNEY_STATE: PlayerJourneyState = {
@@ -86,7 +87,7 @@ export async function loadJourneyState(): Promise<PlayerJourneyState> {
 
     // Refresh daily quest if date changed
     if (state.dailyJourney.date !== today) {
-      const yesterday = new Date(Date.now() - 86400000).toISOString().split("T")[0];
+      const yesterday = yesterdayDateString();
       const streakKept = state.dailyJourney.lastQualifyingDate === yesterday;
 
       state.dailyJourney = {

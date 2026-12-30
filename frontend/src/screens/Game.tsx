@@ -19,6 +19,8 @@ import { makeStyles, useTheme } from "@/src/theme";
 import { TokenFlyAnimation, TokenFlyRef } from "@/src/components/TokenFlyAnimation";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
 import { preloadMidtermInterstitial, showInterstitialAd } from "@/src/services/ads";
+import { GameBackGuard } from "@/src/components/GameBackGuard";
+import { localDateString } from "@/src/utils/dates";
 import { DailyChallengeVideo } from "@/src/components/DailyChallengeVideo";
 
 type LiveStats = { score: number; correct: number; answered: number; combo: number; bestCombo: number; tokens: number };
@@ -28,7 +30,7 @@ export function Game({ age, profile, onFinish, onBack }: { age: AgeGroupId; prof
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateString();
   const tokensAvailable = profile.speedClaims?.[age] !== today;
   const [timeLeft, setTimeLeft] = useState(60);
   const [question, setQuestion] = useState<Question>(() => createQuestion(age, 0, []));
@@ -211,6 +213,7 @@ export function Game({ age, profile, onFinish, onBack }: { age: AgeGroupId; prof
   if (isJailLoss) {
     return (
       <View style={{ flex: 1, backgroundColor: "#070B16" }}>
+        <GameBackGuard onLeave={onBack} onBackWhenOver={finish} />
         <DailyChallengeVideo state="jail" onAnimationEnd={() => finishRef.current()} />
         <View
           style={{
@@ -265,6 +268,7 @@ export function Game({ age, profile, onFinish, onBack }: { age: AgeGroupId; prof
 
   const answerOf = String(question.answer);
   return <View style={[styles.root, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]}>
+    <GameBackGuard onLeave={onBack} onBackWhenOver={timeLeft === 0 ? finish : undefined} />
     <TokenFlyAnimation ref={tokenFlyRef} />
     <ComboDisplay combo={currentCombo} />
 
