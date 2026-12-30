@@ -28,7 +28,9 @@ import { getLevelDef, getWorldForLevel } from "../game/journey/worlds";
 import { JourneyQuestionEngine } from "../game/journey/questionEngine";
 import { submitLocalLevelResult } from "../game/journey/storage";
 import { JourneyLevelCompleteModal } from "./JourneyLevelCompleteModal";
+import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
+import { recordQuestEvent } from "@/src/game/questStore";
 import { playSound } from "@/src/game/sounds";
 import { LocalProfile, QuestionAttempt } from "@/src/game/types";
 import { getLevelImage } from "@/src/game/levelAssets";
@@ -178,6 +180,7 @@ export function JourneyPlayScreen({
         });
 
         setResultData(res);
+        if (res.completed) void recordQuestEvent({ type: "kingdom" });
 
         // Apply tokens and XP delta to profile
         if (xpDelta > 0 || tokensDelta > 0) {
@@ -415,6 +418,7 @@ export function JourneyPlayScreen({
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <GameBackGuard onLeave={onBackToMap} onBackWhenOver={isGameOver || showReviveModal ? onBackToMap : undefined} />
+      <ComboCelebration combo={combo} />
       {/* Level Theme Artwork Background */}
       <ExpoImage
         source={levelThemeImage}

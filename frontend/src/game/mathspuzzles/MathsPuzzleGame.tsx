@@ -18,6 +18,7 @@ import { getPuzzleStars } from "@/src/game/progress";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { showAlert } from "@/src/utils/alert";
 import { makeStyles, useTheme } from "@/src/theme";
+import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
 import { BlitzEnergyBar } from "@/src/components/BlitzEnergyBar";
 import { preloadRewardedAd, REWARDED_ADS_AVAILABLE, showRewardedAd } from "@/src/services/ads";
@@ -303,6 +304,7 @@ export function MathsPuzzleGame({
                 onBackWhenOver={hasWon ? handleClaimVictory : secondsLeft === 0 ? onBack : undefined}
             />
             <ComboDisplay combo={combo} />
+            <ComboCelebration combo={combo} />
 
             <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
                 <Pressable onPress={hasWon ? handleClaimVictory : onBack} style={styles.backButton}>

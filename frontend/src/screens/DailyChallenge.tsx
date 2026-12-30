@@ -12,6 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { elapsedMs, recordForCoach } from "@/src/game/coachRecording";
 import type { LocalProfile, QuestionAttempt } from "@/src/game/types";
+import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
 
 type Props = {
@@ -71,6 +72,7 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
   const [question, setQuestion] = useState<Question>(() => createQuestion());
   const [options, setOptions] = useState<number[]>([]);
   const [score, setScore] = useState(0);
+  const [combo, setCombo] = useState(0);
   const [wrongCount, setWrongCount] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(DURATION_SECONDS);
   const [gameStatus, setGameStatus] = useState<"playing" | "won" | "lost">("playing");
@@ -181,6 +183,7 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
     setSelectedOption(selected);
     const correct = selected === question.answer;
     setIsAnswerCorrect(correct);
+    setCombo(correct ? combo + 1 : 0);
     attemptsRef.current.push({
       prompt: `${question.a} ${question.operator} ${question.b} = ?`,
       player_answer: String(selected),
@@ -263,6 +266,7 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
 
   return (
     <View style={styles.root}>
+      <ComboCelebration combo={combo} />
       <GameBackGuard onLeave={onBack} onBackWhenOver={gameStatus === "playing" ? undefined : leave} />
 
       <Animated.View style={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }, shakeAnimatedStyle]}>
@@ -471,6 +475,7 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
                   onPress={() => {
                     setScore(0);
                     setWrongCount(0);
+                    setCombo(0);
                     setSecondsLeft(DURATION_SECONDS);
                     setGameStatus("playing");
                     setSelectedOption(null);

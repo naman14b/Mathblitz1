@@ -1,6 +1,6 @@
 import { AudioPlayer, createAudioPlayer, setAudioModeAsync } from "expo-audio";
 
-export type SoundKey = "correct" | "wrong" | "levelup" | "tick" | "gameover";
+export type SoundKey = "correct" | "wrong" | "levelup" | "tick" | "gameover" | "combo1" | "combo2" | "combo3";
 
 const SOURCES: Record<SoundKey, number> = {
   correct: require("@/assets/sounds/correct.wav"),
@@ -8,6 +8,9 @@ const SOURCES: Record<SoundKey, number> = {
   levelup: require("@/assets/sounds/levelup.wav"),
   tick: require("@/assets/sounds/tick.wav"),
   gameover: require("@/assets/sounds/gameover.wav"),
+  combo1: require("@/assets/sounds/combo1.wav"),
+  combo2: require("@/assets/sounds/combo2.wav"),
+  combo3: require("@/assets/sounds/combo3.wav"),
 };
 
 let players: Partial<Record<SoundKey, AudioPlayer>> = {};

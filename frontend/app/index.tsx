@@ -46,6 +46,8 @@ import { initAdMob, updateAdMobAudienceForAge } from "@/src/services/adMobServic
 import { preloadSounds, setSoundEnabled } from "@/src/game/sounds";
 import { setVibrationEnabled } from "@/src/utils/haptics";
 import { HubTab } from "@/src/components/HubTab";
+import { clearQuests, recordQuestEvent } from "@/src/game/questStore";
+import { applyStreakFreeze, clearStreakFreeze, loadStreakFreeze } from "@/src/game/streakFreezeStore";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { localDateString } from "@/src/utils/dates";
 import { showAlert } from "@/src/utils/alert";
@@ -436,6 +438,27 @@ export default function Index() {
     };
   }, [setScreen]);
 
+  // Cover a missed day as soon as the player is back, before anything counts today
+  useEffect(() => {
+    if (!profile.hasOnboarded) return;
+    let active = true;
+    const coverMissedDay = () => {
+      if (!active) return;
+      const next = applyStreakFreeze(profile);
+      if (next === profile) return;
+      setProfile(next);
+      void saveProfile(next);
+    };
+    loadStreakFreeze().then(coverMissedDay);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") coverMissedDay();
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [profile]);
+
   const saveName = async (name: string, avatar: AvatarId) => {
     const next = { ...profile, playerName: name, avatar };
     setProfile(next);
@@ -478,6 +501,7 @@ export default function Index() {
   const finishGame = async (gameResult: Omit<GameResult, "personalBest">) => {
     const today = localDateString();
     const isBest = gameResult.score > profile.personalBest;
+    void recordQuestEvent({ type: "blitz", correct: gameResult.correct });
     const best = Math.max(profile.personalBest, gameResult.score);
     const tokenGain = gameResult.tokensClaimed ? Math.max(0, gameResult.tokens) : 0;
     const speedClaims = { ...profile.speedClaims };
@@ -486,6 +510,7 @@ export default function Index() {
     let speedGate: GameResult["speedGate"];
     if (speedGateLevel !== null) {
       const gate = await submitSpeedGateResult(getPlayerId(), speedGateLevel, gameResult);
+      if (gate.cleared) void recordQuestEvent({ type: "kingdom" });
       speedGate = { levelId: speedGateLevel, cleared: gate.cleared, correctNeeded: gate.correctNeeded };
       next = { ...next, totalXp: next.totalXp + gate.xpDelta, tokens: next.tokens + gate.tokensDelta };
     }
@@ -517,6 +542,7 @@ export default function Index() {
   };
 
   const finishDailyChallenge = async (score: number) => {
+    void recordQuestEvent({ type: "daily" });
     const today = localDateString();
 
     const alreadyCompleted =
@@ -549,7 +575,7 @@ export default function Index() {
 
   const openLeaderboards = () => setScreen("leaderboards");
   const updateSettings = async (settings: AppSettings) => { const next = { ...profile, settings }; setProfile(next); await saveProfile(next); };
-  const reset = async () => { await Promise.all([resetProfile(), resetJourneyState(), syncReminders(null, false)]); setProfile(DEFAULT_PROFILE); setResult(null); setScreen("name"); };
+  const reset = async () => { await Promise.all([resetProfile(), resetJourneyState(), syncReminders(null, false), clearQuests(), clearStreakFreeze()]); setProfile(DEFAULT_PROFILE); setResult(null); setScreen("name"); };
   const openChallenge = (tier: ChallengeTier, rapid: boolean = false) => { setChallengeTier(tier); setChallengeRapidFire(rapid); setScreen("challenge"); };
 
   // ── Badge & Achievement handlers (Max 2 badges equipped at a time) ─────────
@@ -887,6 +913,7 @@ function AppShell({
             onAchievements={() => setScreen("achievements")}
             onThemeStore={() => setScreen("theme-store")}
             onHowToPlay={() => setScreen("howto")}
+            onGrantTokens={grantBonusTokens}
             onSudoku={() => setScreen("sudoku-hub")}
             onMathsPuzzles={() => setScreen("puzzles-hub")}
             onAICoach={(conceptId?: string) => {
@@ -1117,6 +1144,7 @@ function AppShell({
           gameNumber={selectedSudokuLevel}
           onBack={() => setScreen("sudoku-hub")}
           onComplete={(puzzleId, mistakes, elapsedSeconds, hintsUsed, playAgain) => {
+            void recordQuestEvent({ type: "sudoku" });
             const stars = getPuzzleStars(mistakes, hintsUsed);
             const target: Screen = playAgain ? "sudoku-game" : "sudoku-hub";
             const currentBestTime = profile.sudokuBestTime?.[puzzleId];
@@ -1166,6 +1194,7 @@ function AppShell({
             puzzle={puzzle}
             onBack={() => setScreen("puzzles-hub")}
             onComplete={(level, mistakes, elapsedSeconds, hintsUsed, playAgain) => {
+              void recordQuestEvent({ type: "puzzle" });
               const stars = getPuzzleStars(mistakes, hintsUsed);
               const target: Screen = playAgain ? "puzzle-game" : "puzzles-hub";
               const rawPrevTime = profile.mathsPuzzleBestTime?.[level] ?? (profile.mathsPuzzleBestTime as any)?.[String(level)];
