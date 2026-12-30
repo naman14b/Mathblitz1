@@ -111,6 +111,28 @@ export function Results({
           </Text>
         </View>
 
+        {result.speedGate ? (
+          <View testID="results-speed-gate" style={styles.speedGate}>
+            <Ionicons
+              name={result.speedGate.cleared ? "checkmark-circle" : "lock-closed"}
+              size={22}
+              color={result.speedGate.cleared ? colors.success : colors.brandPrimary}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.adRewardTitle}>
+                {result.speedGate.cleared
+                  ? `Speed Gate cleared! Level ${result.speedGate.levelId} complete`
+                  : `Speed Gate ${result.speedGate.levelId} is still locked`}
+              </Text>
+              {!result.speedGate.cleared && (
+                <Text style={styles.adRewardSub}>
+                  {`Get at least ${result.speedGate.correctNeeded} right, with 75% accuracy, to pass.`}
+                </Text>
+              )}
+            </View>
+          </View>
+        ) : null}
+
         {/* Rewarded Ad Bonus Tokens Card */}
         <Pressable
           onPress={handleWatchAd}
@@ -153,8 +175,8 @@ export function Results({
           <PrimaryButton onPress={onAgain} icon="refresh">
             Play again
           </PrimaryButton>
-          <SoftButton onPress={onHome} icon="home-outline">
-            Back to home
+          <SoftButton onPress={onHome} icon={result.speedGate ? "map-outline" : "home-outline"}>
+            {result.speedGate ? "Back to map" : "Back to home"}
           </SoftButton>
         </View>
 
@@ -198,6 +220,16 @@ const useStyles = makeStyles((colors) => ({
   },
   adRewardTitle: { color: colors.onSurface, fontSize: 14, fontWeight: "900" },
   adRewardSub: { color: colors.muted, fontSize: 12, fontWeight: "700", marginTop: 2 },
+  speedGate: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginTop: 16,
+  },
   stats: { flexDirection: "row", gap: 9, marginTop: 16 },
   benchmark: { backgroundColor: colors.surfaceSecondary, borderRadius: 22, padding: 18, marginTop: 21, gap: 8 },
   benchmarkTitle: { color: colors.onSurface, fontSize: 16, fontWeight: "900" },

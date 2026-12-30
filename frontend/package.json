@@ -11,6 +11,7 @@
     "web": "expo start --web",
     "build": "expo export -p web",
     "check-hooks": "node ./scripts/check-hooks.js",
+    "check-catalogues": "tsx ./scripts/check-catalogues.ts",
     "lint": "expo lint"
   },
   "dependencies": {

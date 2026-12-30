@@ -17,7 +17,8 @@ import type {
     SudokuGrid,
     SudokuPuzzle,
 } from "@/src/game/sudoku/types";
-import { generateSudokuSet } from "@/src/game/sudoku/engine";
+import { SUDOKU_CATALOGUE } from "@/src/game/sudoku/catalogue";
+import { generateSudoku } from "@/src/game/sudoku/engine";
 import { makeStyles, useTheme } from "@/src/theme";
 import { TokenFlyAnimation, TokenFlyRef } from "@/src/components/TokenFlyAnimation";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
@@ -43,12 +44,12 @@ export function SudokuGame({
     const styles = useStyles();
 
     const puzzle = useMemo<SudokuPuzzle>(() => {
-        const puzzles = generateSudokuSet(difficulty, 1);
-        return {
-            ...puzzles[0],
-            id: getSudokuPuzzleId(difficulty, gameNumber),
-            number: gameNumber,
-        };
+        // Generating a puzzle can freeze the screen for seconds, so use the bundled one.
+        const id = getSudokuPuzzleId(difficulty, gameNumber);
+        return (
+            SUDOKU_CATALOGUE.find((item) => item.id === id) ??
+            generateSudoku(difficulty, gameNumber)
+        );
     }, [difficulty, gameNumber]);
 
     const [grid, setGrid] = useState<SudokuGrid>(() =>

@@ -26,7 +26,7 @@ interface JourneyMapScreenProps {
   profile: LocalProfile;
   isActive?: boolean;
   onPlayLevel: (levelId: number) => void;
-  onSpeedGate: (speedGateId?: string) => void;
+  onSpeedGate: (levelId: number) => void;
   onDailyChallenge: () => void;
   onBackHome: () => void;
 }
@@ -74,7 +74,7 @@ export function JourneyMapScreen({
     (level: JourneyLevelDef) => {
       isReturningFromLevelRef.current = true;
       if (level.levelType === "speed_gate") {
-        onSpeedGate(level.speedGateId);
+        onSpeedGate(level.id);
       } else if (level.levelType === "daily_node") {
         onDailyChallenge();
       } else {

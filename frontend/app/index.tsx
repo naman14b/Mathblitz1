@@ -25,7 +25,7 @@ import { Leaderboards } from "@/src/screens/Leaderboards";
 import { ChallengeTier } from "@/src/api/types";
 import { leaderboardApi } from "@/src/api/admin";
 import { loadProfile, resetProfile, saveProfile } from "@/src/game/storage";
-import { loadJourneyState } from "@/src/game/journey/storage";
+import { loadJourneyState, submitSpeedGateResult } from "@/src/game/journey/storage";
 import { checkAchievements, applyAchievements } from "@/src/game/achievements";
 import { MathBossScreen } from "@/src/screens/MathBoss";
 import { AICoachScreen } from "@/src/screens/AICoachScreen";
@@ -227,6 +227,9 @@ export default function Index() {
   const [selectedCoachConcept, setSelectedCoachConcept] = useState<string | null>(null);
   const [selectedJourneyLevel, setSelectedJourneyLevel] = useState<number>(1);
 
+  // Kingdom level that the current Blitz was started from, if any
+  const [speedGateLevel, setSpeedGateLevel] = useState<number | null>(null);
+
   const [pendingBossNextScreen, setPendingBossNextScreen] = useState<Screen>("home");
 
   // Helper to increment totalWins and trigger Math Boss every 10 wins
@@ -384,7 +387,8 @@ export default function Index() {
     const next = { ...profile, hasOnboarded: true, ageGroup };
     setProfile(next); await saveProfile(next); setScreen("home");
   };
-  const startGame = async () => {
+  const startGame = async (gateLevel: number | null = null) => {
+    setSpeedGateLevel(gateLevel);
     const today = new Date().toISOString().slice(0, 10);
     const previous = profile.lastPlayedDate;
     const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
@@ -408,10 +412,16 @@ export default function Index() {
     const speedClaims = { ...profile.speedClaims };
     if (gameResult.tokensClaimed && profile.ageGroup) speedClaims[profile.ageGroup] = today;
     let next = { ...profile, personalBest: best, totalXp: profile.totalXp + gameResult.xp, tokens: profile.tokens + tokenGain, speedClaims };
+    let speedGate: GameResult["speedGate"];
+    if (speedGateLevel !== null) {
+      const gate = await submitSpeedGateResult(profile.playerName || "player_local", speedGateLevel, gameResult);
+      speedGate = { levelId: speedGateLevel, cleared: gate.cleared, correctNeeded: gate.correctNeeded };
+      next = { ...next, totalXp: next.totalXp + gate.xpDelta, tokens: next.tokens + gate.tokensDelta };
+    }
     // Check achievements
     const newAch = checkAchievements(next, { gameResult: { score: gameResult.score, correct: gameResult.correct, answered: gameResult.answered, accuracy: gameResult.accuracy, bestCombo: gameResult.bestCombo ?? 0 } });
     if (newAch.length > 0) next = applyAchievements(next, newAch);
-    const complete = { ...gameResult, personalBest: best };
+    const complete = { ...gameResult, personalBest: best, speedGate };
     setResult(complete); setNewBest(isBest);
     // Submit to leaderboard
     if (profile.playerName && profile.ageGroup) {
@@ -641,7 +651,7 @@ type AppShellProps = {
   setSelectedSudokuDifficulty: (d: SudokuDifficulty | null) => void;
   setSelectedSudokuLevel: (l: number | null) => void;
   setSelectedMathsPuzzle: (n: number | null) => void;
-  startGame: () => Promise<void>;
+  startGame: (gateLevel?: number | null) => Promise<void>;
   finishGame: (r: Omit<GameResult, "personalBest">) => Promise<void>;
   finishChallenge: (s: { tier: ChallengeTier; correct: number; total: number; xp: number }) => Promise<void>;
   finishDailyChallenge: (score: number) => Promise<void>;
@@ -734,7 +744,7 @@ function AppShell({
           <Home
             profile={profile}
             isActive={screen === "home"}
-            onPlay={startGame}
+            onPlay={() => startGame()}
             onJourney={() => setScreen("journey-map")}
             onSettings={() => setScreen("settings")}
             onAge={() => setScreen("age")}
@@ -763,9 +773,7 @@ function AppShell({
               setSelectedJourneyLevel(lvl);
               setScreen("journey-play");
             }}
-            onSpeedGate={() => {
-              startGame();
-            }}
+            onSpeedGate={(levelId) => startGame(levelId)}
             onDailyChallenge={openDailyChallenge}
             onBackHome={() => setScreen("home")}
           />
@@ -1078,8 +1086,8 @@ function AppShell({
           result={result}
           isNewBest={newBest}
           tokenBalance={profile.tokens}
-          onAgain={startGame}
-          onHome={() => setScreen("home")}
+          onAgain={() => startGame(result.speedGate?.levelId ?? null)}
+          onHome={() => setScreen(result.speedGate ? "journey-map" : "home")}
         />
       );
     }
