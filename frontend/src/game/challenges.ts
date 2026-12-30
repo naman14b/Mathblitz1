@@ -449,3 +449,8 @@ export function getChallengeQuestions(
 export function getRapidFireQuestions(tier: ChallengeTier, count: number = 7): ChallengeQuestion[] {
   return getChallengeQuestions(tier, count, "rapid-fire");
 }
+
+/** A challenge is won when at least 60% of its questions are answered correctly. */
+export function isChallengePassed(correct: number, total: number): boolean {
+  return total > 0 && correct >= Math.ceil(total * 0.6);
+}

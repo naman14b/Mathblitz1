@@ -224,7 +224,7 @@ export function ChallengeGame({
     : "Blitz Master 👑";
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
+    <View style={[styles.root, rapidFire && styles.rootOnVideo, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
       <GameBackGuard onLeave={onBack} />
       {/* Top bar with rapid-fire badge */}
       <View style={styles.topbar}>
@@ -345,6 +345,7 @@ export function ChallengeGame({
 
 const useStyles = makeStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.surface, paddingHorizontal: 20 },
+  rootOnVideo: { backgroundColor: "transparent" },
   topbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   topTitle: { color: colors.onSurface, fontSize: 17, fontWeight: "900" },
   spacer: { width: 44 },

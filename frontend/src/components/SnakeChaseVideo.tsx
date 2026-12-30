@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { AppState, Platform, StyleSheet, View } from "react-native";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { Asset } from "expo-asset";
 
@@ -14,72 +14,50 @@ type Props = {
   onAnimationEnd?: () => void;
 };
 
-function NativeDailyChallengeVideo({ state, onAnimationEnd }: Props) {
-  const [resolvedSources, setResolvedSources] = useState<{
-    chase: any;
-    win: any;
-    jail: any;
-  }>({
-    chase: CHASE_VIDEO,
-    win: WIN_VIDEO,
-    jail: JAIL_VIDEO,
-  });
+const SOURCES: Record<AnimationState, number> = {
+  chase: CHASE_VIDEO,
+  win: WIN_VIDEO,
+  jail: JAIL_VIDEO,
+};
 
-  useEffect(() => {
-    let mounted = true;
-    async function preloadAssets() {
-      try {
-        // Prioritize the chase video immediately so playback starts fast
-        const [chaseAsset] = await Asset.loadAsync([CHASE_VIDEO]);
-        if (mounted && chaseAsset) {
-          setResolvedSources((prev) => ({
-            ...prev,
-            chase: chaseAsset.localUri || chaseAsset.uri || CHASE_VIDEO,
-          }));
-        }
-        // Stage end-state videos lazily in the background
-        const [winAsset, jailAsset] = await Asset.loadAsync([WIN_VIDEO, JAIL_VIDEO]);
-        if (mounted) {
-          setResolvedSources((prev) => ({
-            ...prev,
-            win: winAsset?.localUri || winAsset?.uri || WIN_VIDEO,
-            jail: jailAsset?.localUri || jailAsset?.uri || JAIL_VIDEO,
-          }));
-        }
-      } catch {
-        // Fallback to numeric require IDs
-      }
-    }
-    preloadAssets();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+function NativeSnakeChaseVideo({ state, onAnimationEnd }: Props) {
+  // The clip the player was created with. Keeping it fixed stops the player from
+  // being recreated, which would interrupt the chase loop.
+  const [initialState] = useState(state);
+  const loadedState = useRef<AnimationState>(initialState);
 
   // Single video player prevents exceeding Android hardware video decoder limits
-  const player = useVideoPlayer(resolvedSources.chase, (p) => {
-    p.loop = true;
+  const player = useVideoPlayer(SOURCES[initialState], (p) => {
+    p.loop = initialState === "chase";
     p.muted = true;
     p.play();
   });
 
+  // Swap clips only when the state really changes, so the chase keeps looping untouched
   useEffect(() => {
-    if (!player) return;
+    if (loadedState.current === state) return;
+    loadedState.current = state;
+    let cancelled = false;
+    player.loop = state === "chase";
+    player
+      .replaceAsync(SOURCES[state])
+      .then(() => {
+        if (!cancelled) player.play();
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [state, player]);
 
-    if (state === "chase") {
-      player.loop = true;
-      player.replace(resolvedSources.chase);
-      player.play();
-    } else if (state === "win") {
-      player.loop = false;
-      player.replace(resolvedSources.win);
-      player.play();
-    } else if (state === "jail") {
-      player.loop = false;
-      player.replace(resolvedSources.jail);
-      player.play();
-    }
-  }, [state, resolvedSources, player]);
+  // iOS leaves the player paused after the app returns from the background
+  useEffect(() => {
+    if (state !== "chase") return;
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active") player.play();
+    });
+    return () => sub.remove();
+  }, [state, player]);
 
   useEffect(() => {
     if (!player || !onAnimationEnd) return;
@@ -133,7 +111,7 @@ class VideoErrorBoundary extends React.Component<{ children: React.ReactNode }, 
     return { hasError: true };
   }
   componentDidCatch(error: any) {
-    console.warn("DailyChallenge video encountered an error, falling back to static backdrop:", error);
+    console.warn("Snake chase video encountered an error, falling back to static backdrop:", error);
   }
   render() {
     if (this.state.hasError) {
@@ -143,7 +121,7 @@ class VideoErrorBoundary extends React.Component<{ children: React.ReactNode }, 
   }
 }
 
-function WebDailyChallengeVideo({ state, onAnimationEnd }: Props) {
+function WebSnakeChaseVideo({ state, onAnimationEnd }: Props) {
   const chaseRef = useRef<HTMLVideoElement | null>(null);
   const winRef = useRef<HTMLVideoElement | null>(null);
   const jailRef = useRef<HTMLVideoElement | null>(null);
@@ -220,6 +198,7 @@ function WebDailyChallengeVideo({ state, onAnimationEnd }: Props) {
       <video
         ref={winRef}
         src={winSrc}
+        preload="auto"
         muted
         playsInline
         onEnded={onAnimationEnd}
@@ -239,6 +218,7 @@ function WebDailyChallengeVideo({ state, onAnimationEnd }: Props) {
       <video
         ref={jailRef}
         src={jailSrc}
+        preload="auto"
         muted
         playsInline
         onEnded={onAnimationEnd}
@@ -265,14 +245,14 @@ function WebDailyChallengeVideo({ state, onAnimationEnd }: Props) {
   );
 }
 
-export function DailyChallengeVideo(props: Props) {
+export function SnakeChaseVideo(props: Props) {
   if (Platform.OS === "web") {
-    return <WebDailyChallengeVideo {...props} />;
+    return <WebSnakeChaseVideo {...props} />;
   }
 
   return (
     <VideoErrorBoundary>
-      <NativeDailyChallengeVideo {...props} />
+      <NativeSnakeChaseVideo {...props} />
     </VideoErrorBoundary>
   );
 }
