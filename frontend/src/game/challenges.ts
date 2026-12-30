@@ -1,4 +1,6 @@
 import { ChallengeQuestion, ChallengeTier } from "@/src/api/types";
+import { createQuestionSet } from "@/src/game/engine";
+import { AgeGroupId } from "@/src/game/types";
 
 /**
  * FunGanit In-Game Challenge Bank
@@ -15,6 +17,8 @@ export type ChallengeMode = "standard" | "rapid-fire";
 
 export type ExtendedChallengeQuestion = ChallengeQuestion & {
   mode?: ChallengeMode;
+  topic?: string;
+  subtopic?: string;
 };
 
 export const CHALLENGE_BANK: ExtendedChallengeQuestion[] = [
@@ -427,16 +431,41 @@ export const CHALLENGE_BANK: ExtendedChallengeQuestion[] = [
   },
 ];
 
+// The bank above was written for older players: quickfire from 11, blitz master from 14
+const BANK_AGES: Record<ChallengeTier, AgeGroupId[]> = {
+  "3-day": ["11-13", "14-16", "17-20", "21+"],
+  "7-day": ["14-16", "17-20", "21+"],
+};
+
+/** Questions made for the player's age, for ages the bank is too hard for. */
+function createAgeQuestions(tier: ChallengeTier, count: number, age: AgeGroupId, mode: ChallengeMode): ExtendedChallengeQuestion[] {
+  return createQuestionSet(age, tier === "7-day" ? 3 : 1, count).map((q) => ({
+    id: q.id,
+    tier,
+    prompt: q.prompt,
+    options: q.options,
+    correct_answer: q.options.find((option) => Number(option) === q.answer) ?? String(q.answer),
+    time_limit_seconds: mode === "rapid-fire" ? 8 : 15,
+    active: true,
+    mode,
+    topic: q.topic,
+    subtopic: q.subtopic,
+  }));
+}
+
 /**
- * Returns active challenges for the given tier.
- * Returns up to `count` shuffled questions per session.
+ * Returns up to `count` shuffled questions of this tier that suit the player's age.
  * If mode is specified, only returns questions of that mode.
  */
 export function getChallengeQuestions(
   tier: ChallengeTier,
   count: number = 5,
-  mode?: ChallengeMode
-): ChallengeQuestion[] {
+  mode?: ChallengeMode,
+  age?: AgeGroupId | null
+): ExtendedChallengeQuestion[] {
+  if (age && !BANK_AGES[tier].includes(age)) {
+    return createAgeQuestions(tier, count, age, mode ?? "standard");
+  }
   const filtered = CHALLENGE_BANK.filter(
     (q) => q.tier === tier && q.active !== false && (mode ? q.mode === mode : true)
   );
@@ -446,8 +475,12 @@ export function getChallengeQuestions(
 /**
  * Returns rapid-fire questions for the given tier.
  */
-export function getRapidFireQuestions(tier: ChallengeTier, count: number = 7): ChallengeQuestion[] {
-  return getChallengeQuestions(tier, count, "rapid-fire");
+export function getRapidFireQuestions(
+  tier: ChallengeTier,
+  count: number = 7,
+  age?: AgeGroupId | null
+): ExtendedChallengeQuestion[] {
+  return getChallengeQuestions(tier, count, "rapid-fire", age);
 }
 
 /** A challenge is won when at least 60% of its questions are answered correctly. */

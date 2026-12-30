@@ -192,6 +192,8 @@ export function Home({
   onAge,
   onChallenge,
   onDailyChallenge,
+  onLeaderboards,
+  onThemeStore,
   onHowToPlay,
   onAICoach,
 }: HomeProps) {
@@ -721,6 +723,15 @@ export function Home({
           />
         </View>
 
+        <View style={styles.moreRow}>
+          <SoftButton testID="home-leaderboards" onPress={onLeaderboards} icon="podium-outline" style={styles.moreBtn}>
+            Leaderboards
+          </SoftButton>
+          <SoftButton testID="home-themes" onPress={onThemeStore} icon="color-palette-outline" style={styles.moreBtn}>
+            Themes
+          </SoftButton>
+        </View>
+
         <Text style={styles.tip}>
           <Ionicons name="bulb-outline" size={15} color={colors.brandPrimary} /> Fast answers earn a speed bonus.
         </Text>
@@ -1181,6 +1192,8 @@ const useStyles = makeStyles((colors: any) => ({
   dailyBtnTextDone: {
     color: colors.onSurface,
   },
+  moreRow: { flexDirection: "row", gap: 10, marginTop: 12 },
+  moreBtn: { flex: 1, paddingHorizontal: 10 },
   tokenBar: {
     flexDirection: "row",
     alignItems: "center",

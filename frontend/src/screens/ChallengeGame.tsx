@@ -12,8 +12,8 @@ import Reanimated, {
   cancelAnimation,
   Easing,
 } from "react-native-reanimated";
-import { ChallengeQuestion, ChallengeTier } from "@/src/api/types";
-import { getChallengeQuestions, getRapidFireQuestions } from "@/src/game/challenges";
+import { ChallengeTier } from "@/src/api/types";
+import { ExtendedChallengeQuestion, getChallengeQuestions, getRapidFireQuestions } from "@/src/game/challenges";
 import { playSound } from "@/src/game/sounds";
 import { recordForCoach } from "@/src/game/coachRecording";
 import { LocalProfile, QuestionAttempt } from "@/src/game/types";
@@ -39,7 +39,7 @@ export function ChallengeGame({
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
-  const [questions, setQuestions] = useState<ChallengeQuestion[]>([]);
+  const [questions, setQuestions] = useState<ExtendedChallengeQuestion[]>([]);
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState("");
   const [index, setIndex] = useState(0);
@@ -106,8 +106,8 @@ export function ChallengeGame({
 
   useEffect(() => {
     const items = rapidFire
-      ? getRapidFireQuestions(tier, 7)
-      : getChallengeQuestions(tier);
+      ? getRapidFireQuestions(tier, 7, profile.ageGroup)
+      : getChallengeQuestions(tier, 5, undefined, profile.ageGroup);
     if (items.length === 0) {
       setPhase("empty");
       return;
@@ -118,7 +118,7 @@ export function ChallengeGame({
     return () => {
       stopTimer();
     };
-  }, [tier, startTimerFor, rapidFire]);
+  }, [tier, startTimerFor, rapidFire, profile.ageGroup]);
 
   const current = questions[index];
   const xpMultiplier = tier === "7-day" ? 50 : 25;
@@ -157,7 +157,8 @@ export function ChallengeGame({
       correct_answer: current.correct_answer,
       is_correct: isCorrect,
       // The Coach works out the real topic from the prompt
-      topic: "mixed",
+      topic: current.topic ?? "mixed",
+      subtopic: current.subtopic,
       difficulty: tier === "7-day" ? 4 : 3,
       response_time_ms: (current.time_limit_seconds - timeLeft) * 1000,
       game_mode: rapidFire ? "rapid" : "challenge",

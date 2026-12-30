@@ -45,6 +45,8 @@ export type BossQuestion = {
   prompt: string;
   answer: number;
   options: string[];
+  topic?: string;
+  subtopic?: string;
 };
 
 export type BossChallenge = {

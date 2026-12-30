@@ -31,7 +31,7 @@ import { getPlayerId } from "@/src/game/playerId";
 import { loadProfile, resetProfile, saveProfile } from "@/src/game/storage";
 import { loadJourneyState, resetJourneyState, submitSpeedGateResult, syncPendingJourneySubmissions } from "@/src/game/journey/storage";
 import { AchievementContext } from "@/src/game/achievements";
-import { markPlayedToday, withNewBadges } from "@/src/game/progress";
+import { getPuzzleStars, markPlayedToday, withNewBadges } from "@/src/game/progress";
 import { MathBossScreen } from "@/src/screens/MathBoss";
 import { AICoachScreen } from "@/src/screens/AICoachScreen";
 import { JourneyMapScreen } from "@/src/screens/JourneyMapScreen";
@@ -195,6 +195,19 @@ const GAME_SCREENS = new Set<Screen>([
   "journey-play",
 ]);
 
+// Opening one of these counts as playing today, which keeps the streak going
+const STREAK_SCREENS = new Set<Screen>([
+  "game",
+  "challenge",
+  "daily-challenge",
+  "sudoku-game",
+  "puzzle-game",
+  "journey-play",
+]);
+
+// Screens that show the wallpaper itself. The others put text straight on it, so it is softened there.
+const WALLPAPER_SCREENS = new Set<Screen>(["home", "journey-map", "journey-play"]);
+
 // Dark in day mode too, so the phone's status bar needs light icons
 const DARK_SCREENS = new Set<Screen>(["daily-challenge", "journey-map", "journey-play"]);
 
@@ -202,11 +215,13 @@ function PhoneScreenWrapper({
   children,
   isNight,
   paused = false,
+  dimmed = false,
   darkScreen = false,
 }: {
   children: React.ReactNode;
   isNight: boolean;
   paused?: boolean;
+  dimmed?: boolean;
   darkScreen?: boolean;
 }) {
   const { width: windowWidth } = useWindowDimensions();
@@ -223,7 +238,7 @@ function PhoneScreenWrapper({
       }}
     >
       <StatusBar style={isNight || darkScreen ? "light" : "dark"} />
-      <SurrealBackground paused={paused} />
+      <SurrealBackground paused={paused} dimmed={dimmed} />
       <View
         style={{
           flex: 1,
@@ -244,8 +259,17 @@ const ScreenContainer = PhoneScreenWrapper;
 
 export default function Index() {
   // Wrap the whole app in ThemeContext so every screen reacts to theme changes
-  const [screen, setScreen] = useState<Screen>("splash");
+  const [screen, setScreenState] = useState<Screen>("splash");
   const [profile, setProfile] = useState<LocalProfile>(DEFAULT_PROFILE);
+  const setScreen = useCallback((next: Screen) => {
+    setScreenState(next);
+    if (!STREAK_SCREENS.has(next)) return;
+    setProfile((current) => {
+      const played = markPlayedToday(current);
+      if (played !== current) void saveProfile(played);
+      return played;
+    });
+  }, []);
   const [result, setResult] = useState<GameResult | null>(null);
   const [newBest, setNewBest] = useState(false);
   const [challengeTier, setChallengeTier] = useState<ChallengeTier | null>(null);
@@ -408,7 +432,7 @@ export default function Index() {
       active = false;
       if (splashTimer) clearTimeout(splashTimer);
     };
-  }, []);
+  }, [setScreen]);
 
   const saveName = async (name: string, avatar: AvatarId) => {
     const next = { ...profile, playerName: name, avatar };
@@ -428,10 +452,9 @@ export default function Index() {
     const next = { ...profile, hasOnboarded: true, ageGroup };
     setProfile(next); await saveProfile(next); setScreen("home");
   };
-  const startGame = async (gateLevel: number | null = null) => {
+  const startGame = (gateLevel: number | null = null) => {
     setSpeedGateLevel(gateLevel);
-    const next = markPlayedToday(profile);
-    setProfile(next); await saveProfile(next); setScreen("game");
+    setScreen("game");
   };
   // Sends a score to the leaderboard, and gives the Grand Champion badge if it made the top 3
   const submitScore = async (score: number, mode: "classic" | "daily") => {
@@ -470,7 +493,9 @@ export default function Index() {
     if (profile.playerName && profile.ageGroup) {
       void submitScore(gameResult.score, "classic");
     }
-    await processWinAndNavigate(next, "results", { gameResult });
+    // A round without a right answer doesn't count towards the next Math Boss
+    const won = gameResult.correct > 0;
+    await (won ? processWinAndNavigate : saveAndNavigate)(next, "results", { gameResult });
   };
   const finishChallenge = async (summary: { tier: ChallengeTier; correct: number; total: number; xp: number }) => {
     const today = localDateString();
@@ -617,7 +642,7 @@ export default function Index() {
   if (screen === "name") {
     return (
       <ThemeContext.Provider value={themeContextValue}>
-        <PhoneScreenWrapper isNight={isNight}>
+        <PhoneScreenWrapper isNight={isNight} dimmed>
           <NameEntry onSave={saveName} />
         </PhoneScreenWrapper>
       </ThemeContext.Provider>
@@ -626,7 +651,7 @@ export default function Index() {
   if (screen === "age") {
     return (
       <ThemeContext.Provider value={themeContextValue}>
-        <PhoneScreenWrapper isNight={isNight}>
+        <PhoneScreenWrapper isNight={isNight} dimmed>
           <AgeSelection onSelect={chooseAge} />
         </PhoneScreenWrapper>
       </ThemeContext.Provider>
@@ -709,7 +734,7 @@ type AppShellProps = {
   setSelectedSudokuDifficulty: (d: SudokuDifficulty | null) => void;
   setSelectedSudokuLevel: (l: number | null) => void;
   setSelectedMathsPuzzle: (n: number | null) => void;
-  startGame: (gateLevel?: number | null) => Promise<void>;
+  startGame: (gateLevel?: number | null) => void;
   finishGame: (r: Omit<GameResult, "personalBest">) => Promise<void>;
   finishChallenge: (s: { tier: ChallengeTier; correct: number; total: number; xp: number }) => Promise<void>;
   finishDailyChallenge: (score: number) => Promise<void>;
@@ -964,7 +989,7 @@ function AppShell({
 
       {visitedTabs["leaderboards"] && (
         <HubTab isActive={screen === "leaderboards"}>
-          <Leaderboards profile={profile} onBack={() => setScreen("home")} />
+          <Leaderboards profile={profile} isActive={screen === "leaderboards"} onBack={() => setScreen("home")} />
         </HubTab>
       )}
     </View>
@@ -1047,8 +1072,8 @@ function AppShell({
           difficulty={selectedSudokuDifficulty}
           gameNumber={selectedSudokuLevel}
           onBack={() => setScreen("sudoku-hub")}
-          onComplete={(puzzleId, mistakes, elapsedSeconds, playAgain) => {
-            const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+          onComplete={(puzzleId, mistakes, elapsedSeconds, hintsUsed, playAgain) => {
+            const stars = getPuzzleStars(mistakes, hintsUsed);
             const target: Screen = playAgain ? "sudoku-game" : "sudoku-hub";
             const currentBestTime = profile.sudokuBestTime?.[puzzleId];
             const newBestTime = (!currentBestTime || elapsedSeconds < currentBestTime) ? elapsedSeconds : currentBestTime;
@@ -1096,8 +1121,8 @@ function AppShell({
             profile={profile}
             puzzle={puzzle}
             onBack={() => setScreen("puzzles-hub")}
-            onComplete={(level, mistakes, elapsedSeconds, playAgain) => {
-              const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+            onComplete={(level, mistakes, elapsedSeconds, hintsUsed, playAgain) => {
+              const stars = getPuzzleStars(mistakes, hintsUsed);
               const target: Screen = playAgain ? "puzzle-game" : "puzzles-hub";
               const rawPrevTime = profile.mathsPuzzleBestTime?.[level] ?? (profile.mathsPuzzleBestTime as any)?.[String(level)];
               const prevBestTime = typeof rawPrevTime === "number" ? rawPrevTime : (rawPrevTime ? Number(rawPrevTime) : 0);
@@ -1220,6 +1245,7 @@ function AppShell({
     <PhoneScreenWrapper
       isNight={isNight}
       paused={GAME_SCREENS.has(screen)}
+      dimmed={!WALLPAPER_SCREENS.has(screen)}
       darkScreen={DARK_SCREENS.has(screen)}
     >
       {renderHubTabs()}
