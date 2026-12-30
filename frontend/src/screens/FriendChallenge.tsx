@@ -1,0 +1,198 @@
+import { useMemo, useState } from "react";
+import { ScrollView, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { PrimaryButton, ScreenHeader, SoftButton } from "@/src/components/ui";
+import { getFriendResult, saveFriendResult } from "@/src/game/collectionStore";
+import {
+  compareFriendResults,
+  decodeFriendCode,
+  encodeFriendCode,
+  FRIEND_QUESTIONS,
+  FriendGame,
+  friendQuestions,
+  FriendResult,
+  newFriendGame,
+} from "@/src/game/friendChallenge";
+import { playSound } from "@/src/game/sounds";
+import { AGE_GROUPS, LocalProfile } from "@/src/game/types";
+import { ChallengeGame } from "@/src/screens/ChallengeGame";
+import { makeStyles, useTheme } from "@/src/theme";
+import { shareText } from "@/src/utils/shareText";
+import { useBackHandler } from "@/src/utils/useBackHandler";
+
+const APP_LINK = "https://play.google.com/store/apps/details?id=com.funganit.app";
+
+type Round = { game: FriendGame; friend: FriendResult | null; mine: FriendResult | null };
+
+type Props = {
+  profile: LocalProfile;
+  onBack: () => void;
+  onFinished: (correct: number, xp: number) => void;
+};
+
+/** Two players answer the same questions, using a code they send each other themselves. */
+export function FriendChallenge({ profile, onBack, onFinished }: Props) {
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const [round, setRound] = useState<Round | null>(null);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  const [shareNote, setShareNote] = useState("");
+
+  const game = round?.game;
+  const questions = useMemo(() => (game ? friendQuestions(game) : []), [game]);
+
+  const leaveRound = () => {
+    setRound(null);
+    setText("");
+    setError("");
+    setShareNote("");
+  };
+
+  useBackHandler(() => {
+    if (round?.mine) leaveRound();
+    else if (!round) onBack();
+    else return false; // The game asks first
+    return true;
+  });
+
+  const enterCode = () => {
+    const code = decodeFriendCode(text);
+    if (code === "invalid") return setError("That code doesn't look right. Check each letter and number.");
+    if (code === "other-version") return setError("This code needs the same version of FunGanit. Please update the app on both phones.");
+    // A code for a game this player already played shows both results straight away
+    const mine = getFriendResult(code.game);
+    if (mine && mine.score === code.result.score && mine.seconds === code.result.seconds)
+      return setError("This is your own code. Send it to a friend, then enter the code they send back.");
+    setError("");
+    setRound({ game: code.game, friend: code.result, mine });
+  };
+
+  if (round && !round.mine) {
+    return (
+      <ChallengeGame
+        tier="3-day"
+        title="Friend Challenge"
+        fixedQuestions={questions}
+        profile={profile}
+        onBack={leaveRound}
+        onFinish={({ correct, xp, seconds }) => {
+          const mine = { score: correct, seconds };
+          saveFriendResult(round.game, mine);
+          const won = !round.friend || compareFriendResults(mine, round.friend) >= 0;
+          playSound(won ? "levelup" : "gameover");
+          setRound({ ...round, mine });
+          onFinished(correct, xp);
+        }}
+      />
+    );
+  }
+
+  if (round?.mine) {
+    const { mine, friend } = round;
+    const myCode = encodeFriendCode(round.game, mine);
+    const lead = friend ? compareFriendResults(mine, friend) : 0;
+    const title = !friend ? "Your challenge is ready!" : lead > 0 ? "You won! 🎉" : lead < 0 ? "Your friend won this time" : "It's a tie! 🤝";
+    const share = async () => {
+      const outcome = await shareText(
+        `I got ${mine.score} out of ${FRIEND_QUESTIONS} in FunGanit. ${friend ? "See who won:" : "Can you beat me?"} Open Friend Challenge and enter this code: ${myCode}\n${APP_LINK}`,
+      );
+      setShareNote(outcome === "copied" ? "Copied. Paste it in a message to your friend." : "");
+    };
+    return (
+      <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+        <ScreenHeader title="Friend Challenge" subtitle={`${FRIEND_QUESTIONS} questions, the same for both of you`} emoji="🤝" onBack={leaveRound} />
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.card}>
+            <Text testID="friend-outcome" style={[styles.cardTitle, styles.center]}>{title}</Text>
+            <View style={styles.scores}>
+              <Score label="You" result={mine} best={lead > 0} />
+              {friend && <Score label="Friend" result={friend} best={lead < 0} />}
+            </View>
+            {friend && mine.score === friend.score && lead !== 0 && <Text style={[styles.sub, styles.center]}>Same score, so the faster player wins.</Text>}
+          </View>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>{friend ? "Send your result back" : "Send this code to a friend"}</Text>
+            <Text testID="friend-code" selectable style={styles.code}>{myCode}</Text>
+            <Text style={styles.sub}>
+              {friend
+                ? "When your friend enters this code, they see both scores."
+                : "They play the same questions and send you a code back. Enter it here to see who won."}
+            </Text>
+            <PrimaryButton testID="friend-share" icon="share-social-outline" onPress={share}>Share code</PrimaryButton>
+            {shareNote ? <Text style={[styles.sub, styles.center]}>{shareNote}</Text> : null}
+          </View>
+          <SoftButton testID="friend-done" onPress={leaveRound}>Done</SoftButton>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  const age = profile.ageGroup ?? "8-10";
+  return (
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <ScreenHeader title="Friend Challenge" subtitle="Play the same questions as a friend" emoji="🤝" onBack={onBack} />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>⚔️ Start a new challenge</Text>
+          <Text style={styles.sub}>
+            {`Answer ${FRIEND_QUESTIONS} questions for ${AGE_GROUPS.find(({ id }) => id === age)?.label}. Then you get a code to send to your friend.`}
+          </Text>
+          <PrimaryButton testID="friend-start" icon="arrow-forward" onPress={() => setRound({ game: newFriendGame(age), friend: null, mine: null })}>
+            Start
+          </PrimaryButton>
+        </View>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>🔑 Got a code?</Text>
+          <TextInput
+            testID="friend-code-input"
+            accessibilityLabel="Friend's code"
+            value={text}
+            onChangeText={(value) => {
+              setText(value.toUpperCase());
+              setError("");
+            }}
+            onSubmitEditing={enterCode}
+            placeholder="ABCD-EFGH"
+            placeholderTextColor={colors.muted}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={12}
+            style={styles.input}
+          />
+          {error ? <Text testID="friend-error" style={styles.error}>{error}</Text> : null}
+          <PrimaryButton testID="friend-enter" disabled={!text.trim()} onPress={enterCode}>Use this code</PrimaryButton>
+        </View>
+        <Text style={[styles.sub, styles.center]}>There is no chat, and a code never contains your name.</Text>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Score({ label, result, best }: { label: string; result: FriendResult; best: boolean }) {
+  const styles = useStyles();
+  return (
+    <View style={[styles.score, best && styles.scoreBest]}>
+      <Text style={styles.sub}>{label}</Text>
+      <Text style={styles.scoreValue}>{result.score}/{FRIEND_QUESTIONS}</Text>
+      <Text style={styles.sub}>{result.seconds} seconds</Text>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((colors) => ({
+  root: { flex: 1, backgroundColor: "transparent" },
+  content: { paddingHorizontal: 20, paddingBottom: 40, gap: 14 },
+  card: { borderRadius: 22, padding: 18, gap: 12, backgroundColor: colors.surfaceSecondary, borderWidth: 1.5, borderColor: colors.border },
+  cardTitle: { color: colors.onSurface, fontSize: 18, fontWeight: "900" },
+  sub: { color: colors.muted, fontSize: 13, lineHeight: 18, fontWeight: "700" },
+  center: { textAlign: "center" },
+  input: { minHeight: 56, borderRadius: 16, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface, color: colors.onSurface, fontSize: 22, fontWeight: "900", letterSpacing: 3, textAlign: "center" },
+  error: { color: colors.error, fontSize: 13, fontWeight: "800" },
+  code: { color: colors.brandPrimary, fontSize: 32, fontWeight: "900", letterSpacing: 3, textAlign: "center" },
+  scores: { flexDirection: "row", gap: 12 },
+  score: { flex: 1, alignItems: "center", gap: 2, borderRadius: 18, paddingVertical: 14, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surfaceTertiary },
+  scoreBest: { borderColor: colors.success },
+  scoreValue: { color: colors.onSurface, fontSize: 30, fontWeight: "900" },
+}));

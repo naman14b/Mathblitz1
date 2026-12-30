@@ -27,6 +27,8 @@ import {
   PremiumBadge,
   PremiumBadgeId,
 } from "@/src/game/types";
+import { useCollection } from "@/src/game/collectionStore";
+import { weekendBadge } from "@/src/game/weekendEvent";
 import { showAlert } from "@/src/utils/alert";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -88,6 +90,7 @@ export function Achievements({
   const [selectedAchievement, setSelectedAchievement] = useState<Achievement | null>(null);
   const [selectedPremium, setSelectedPremium] = useState<PremiumBadge | null>(null);
 
+  const { weekendsWon } = useCollection();
   const earned = profile.earnedAchievements ?? {};
   const earnedCount = Object.keys(earned).length;
   const equippedBadges = profile.equippedBadges ?? (profile.equippedAchievementBadge ? [profile.equippedAchievementBadge] : []);
@@ -166,6 +169,34 @@ export function Achievements({
                 <Text style={[styles.achievementTitle, !isEarned && styles.lockedText]} numberOfLines={2}>
                   {isEarned ? achievement.title : "???"}
                 </Text>
+                {isEquipped && (
+                  <View style={styles.equippedPill}>
+                    <Text style={styles.equippedPillText}>ON</Text>
+                  </View>
+                )}
+              </Pressable>
+            );
+          })}
+
+          <View style={styles.weekendHeading}>
+            <Text style={styles.weekendTitle}>Weekend Badges</Text>
+            <Text style={styles.weekendNote}>
+              {weekendsWon.length ? "Tap a badge to show it next to your name" : "Beat the Weekend Boss on a Saturday or Sunday to win one"}
+            </Text>
+          </View>
+          {weekendsWon.map(weekendBadge).reverse().map((badge) => {
+            const isEquipped = equippedBadges.includes(badge.id);
+            return (
+              <Pressable
+                key={badge.id}
+                testID={badge.id}
+                accessibilityRole="button"
+                onPress={() => handleEquipToggle(badge.id)}
+                style={[styles.achievementCard, isEquipped && styles.cardEquipped]}
+              >
+                <Text style={styles.achievementEmoji}>{badge.emoji}</Text>
+                <Text style={styles.achievementTitle} numberOfLines={2}>{badge.title}</Text>
+                <Text style={styles.weekendNote}>{badge.key.split("-").reverse().join("/")}</Text>
                 {isEquipped && (
                   <View style={styles.equippedPill}>
                     <Text style={styles.equippedPillText}>ON</Text>
@@ -326,6 +357,9 @@ const useStyles = makeStyles((colors) => ({
   lockedText: { color: colors.muted },
   equippedPill: { backgroundColor: colors.brandPrimary, borderRadius: 99, paddingHorizontal: 8, paddingVertical: 2 },
   equippedPillText: { color: colors.onBrandPrimary, fontSize: 9, fontWeight: "900" },
+  weekendHeading: { width: "100%", paddingHorizontal: 8, paddingTop: 16, paddingBottom: 6, gap: 2 },
+  weekendTitle: { color: colors.onSurface, fontSize: 16, fontWeight: "900" },
+  weekendNote: { color: colors.muted, fontSize: 12, fontWeight: "600" },
   // Premium
   premiumGrid: { paddingHorizontal: 16, paddingBottom: 95, gap: 10 },
   sectionNote: { color: colors.muted, fontSize: 12, fontWeight: "600", textAlign: "center", marginBottom: 4 },

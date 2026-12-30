@@ -20,12 +20,15 @@ import { elapsedMs, recordForCoach } from "@/src/game/coachRecording";
 import { AgeGroupId, LocalProfile, QuestionAttempt } from "@/src/game/types";
 import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
+import { WEEKEND_BOSS_TOKENS, weekendBadge, weekendBoss } from "@/src/game/weekendEvent";
 import { makeStyles, useTheme } from "@/src/theme";
 
 type MathBossProps = {
   profile: LocalProfile;
   onComplete: (won: boolean, tokensChange: number) => void;
   onLeave: () => void;
+  /** The Saturday of a weekend event. Its boss gives a badge and never takes tokens. */
+  weekend?: string;
 };
 
 // Fallback local boss profiles & generator for offline play
@@ -49,19 +52,36 @@ function createBossQuestions(age: AgeGroupId, level: number, count = 20): BossQu
   }));
 }
 
-export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) {
+function createWeekendChallenge(weekend: string, age: AgeGroupId, level: number): BossChallenge {
+  const boss = weekendBoss(weekend);
+  return {
+    level,
+    boss_name: boss.name,
+    boss_avatar: boss.emoji,
+    boss_title: boss.title,
+    challenge_quote: boss.quote,
+    questions: createBossQuestions(age, level),
+    time_limit: 60,
+  };
+}
+
+export function MathBossScreen({ profile, onComplete, onLeave, weekend }: MathBossProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
 
-  const level = profile.mathBossLevel || 1;
+  // Weekend questions are the same difficulty for everyone of the same age
+  const level = weekend ? 2 : profile.mathBossLevel || 1;
+  const badge = weekend ? weekendBadge(weekend) : null;
+  const winTokens = weekend ? WEEKEND_BOSS_TOKENS : 10;
+  const lossTokens = weekend ? 0 : 10;
   const age = profile.ageGroup ?? "8-10";
   const playerName = profile.playerName || "Player";
   const wins = profile.totalWins || 10;
 
   // Screen phase: "intro" | "battle" | "victory" | "defeat"
   const [phase, setPhase] = useState<"intro" | "battle" | "victory" | "defeat">("intro");
-  const [challenge, setChallenge] = useState<BossChallenge | null>(null);
+  const [challenge, setChallenge] = useState<BossChallenge | null>(() => (weekend ? createWeekendChallenge(weekend, age, level) : null));
   const [questionIndex, setQuestionIndex] = useState(0);
   const [timeLeft, setTimeLeft] = useState(60);
   const [score, setScore] = useState(0);
@@ -104,6 +124,8 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
       withTiming(0, { duration: 60 })
     );
 
+    if (weekend) return; // Already set
+
     // Fetch challenge from backend or generate locally
     let mounted = true;
     mathBossApi.getChallenge(level, playerName, wins)
@@ -127,7 +149,7 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
       });
 
     return () => { mounted = false; };
-  }, [level, playerName, wins, age]);
+  }, [level, playerName, wins, age, weekend]);
 
   // Answers for the Coach, saved when the battle ends
   const attemptsRef = useRef<QuestionAttempt[]>([]);
@@ -249,6 +271,11 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
       );
     }
 
+    if (weekend) {
+      setBossMessage(won ? `The ${badge?.title} badge is yours!` : "You kept all your tokens. Try again before the weekend ends!");
+      return;
+    }
+
     // Try backend result call
     try {
       const res = await mathBossApi.submitResult(level, finalCorrect, total);
@@ -293,9 +320,9 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
         onLeave={onLeave}
         onBackWhenOver={
           phase === "victory"
-            ? () => onComplete(true, 10)
+            ? () => onComplete(true, winTokens)
             : phase === "defeat"
-            ? () => onComplete(false, -10)
+            ? () => onComplete(false, -lossTokens)
             : undefined
         }
         message="You will skip this boss. Your tokens won't change."
@@ -306,10 +333,10 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
         <View style={styles.badgeRow}>
           <View style={styles.warningBadge}>
             <Ionicons name="warning-outline" size={16} color="#FF6B6B" />
-            <Text style={styles.warningText}>SURPRISE MATH BOSS!</Text>
+            <Text style={styles.warningText}>{weekend ? "WEEKEND BOSS!" : "SURPRISE MATH BOSS!"}</Text>
           </View>
           <View style={styles.levelBadge}>
-            <Text style={styles.levelText}>LVL {level}</Text>
+            <Text style={styles.levelText}>{weekend ? "THIS WEEK" : `LVL ${level}`}</Text>
           </View>
         </View>
       </View>
@@ -342,7 +369,9 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
             </View>
             <View style={styles.ruleItem}>
               <Ionicons name="trophy-outline" size={20} color="#FFD700" />
-              <Text style={styles.ruleText}>Win: +10 Tokens | Loss: -10 Tokens</Text>
+              <Text style={styles.ruleText}>
+                {badge ? `Win: ${badge.emoji} badge and +${winTokens} Tokens` : "Win: +10 Tokens | Loss: -10 Tokens"}
+              </Text>
             </View>
           </View>
 
@@ -353,7 +382,7 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
               disabled={!challenge}
             />
             <SoftButton testID="boss-not-now" onPress={onLeave} style={{ marginTop: 10 }}>
-              Not now, keep my tokens
+              {weekend ? "Not now" : "Not now, keep my tokens"}
             </SoftButton>
           </View>
         </View>
@@ -446,14 +475,14 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
 
             <View style={styles.rewardBox}>
               <Ionicons name="server" size={28} color="#FFD700" />
-              <Text style={styles.rewardText}>+10 TOKENS REWARD</Text>
+              <Text style={styles.rewardText}>+{winTokens} TOKENS REWARD</Text>
             </View>
           </View>
 
           <View style={styles.actionBox}>
             <PrimaryButton
-              label="CLAIM TOKENS & CONTINUE"
-              onPress={() => onComplete(true, 10)}
+              label={weekend ? "CLAIM BADGE & TOKENS" : "CLAIM TOKENS & CONTINUE"}
+              onPress={() => onComplete(true, winTokens)}
             />
           </View>
         </View>
@@ -467,13 +496,17 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
           </Animated.View>
 
           {/* Floating Tokens being eaten animation */}
-          <Animated.View style={[styles.stolenTokenBox, tokenFlyStyle]}>
-            <Ionicons name="server" size={32} color="#FF4A4A" />
-            <Text style={styles.stolenTokenText}>-10 TOKENS</Text>
-          </Animated.View>
+          {lossTokens > 0 && (
+            <Animated.View style={[styles.stolenTokenBox, tokenFlyStyle]}>
+              <Ionicons name="server" size={32} color="#FF4A4A" />
+              <Text style={styles.stolenTokenText}>-10 TOKENS</Text>
+            </Animated.View>
+          )}
 
-          <Text style={styles.defeatTitle}>MATH BOSS DEFEATED YOU!</Text>
-          <Text style={styles.defeatSub}>{challenge?.boss_name} devoured 10 of your tokens!</Text>
+          <Text style={[styles.defeatTitle, { textAlign: "center" }]}>{weekend ? "NOT THIS TIME!" : "MATH BOSS DEFEATED YOU!"}</Text>
+          <Text style={styles.defeatSub}>
+            {weekend ? `${challenge?.boss_name} was too quick this time.` : `${challenge?.boss_name} devoured 10 of your tokens!`}
+          </Text>
 
           <View style={styles.resultCard}>
             <Text style={styles.resultScoreText}>
@@ -484,8 +517,8 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
 
           <View style={styles.actionBox}>
             <PrimaryButton
-              label="TRY AGAIN NEXT TIME"
-              onPress={() => onComplete(false, -10)}
+              label={weekend ? "BACK TO HOME" : "TRY AGAIN NEXT TIME"}
+              onPress={() => onComplete(false, -lossTokens)}
             />
           </View>
         </View>

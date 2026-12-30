@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { storage } from "@/src/utils/storage";
 import { localDateString } from "@/src/utils/dates";
 import { applyQuestEvent, createQuestDay, isChestReady, QUEST_CHEST_TOKENS, QUEST_GROUPS, QuestDay, QuestEvent, questsOf } from "./quests";
+import { recordPlay } from "./collectionStore";
 import type { AgeGroupId } from "./types";
 
 const QUESTS_KEY = "funganit.quests.v1";
@@ -34,6 +35,7 @@ export async function refreshQuests(age: AgeGroupId | null): Promise<void> {
 }
 
 export async function recordQuestEvent(event: QuestEvent): Promise<void> {
+  if (event.type !== "combo" && !(event.type === "blitz" && event.correct === 0)) void recordPlay(event.type);
   update(applyQuestEvent(await currentDay(), event));
 }
 

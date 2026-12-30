@@ -70,6 +70,21 @@ export function ScreenTitle({
   );
 }
 
+/** The top of a full screen: back, a title and an emoji badge. */
+export function ScreenHeader({ title, subtitle, emoji, onBack }: { title: string; subtitle: string; emoji: string; onBack: () => void }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.header}>
+      <IconButton name="arrow-back" label="Back" onPress={onBack} />
+      <View style={styles.headerText}>
+        <Text style={styles.headerTitle}>{title}</Text>
+        <Text style={styles.headerSub}>{subtitle}</Text>
+      </View>
+      <View style={styles.headerBadge}><Text style={styles.headerBadgeText}>{emoji}</Text></View>
+    </View>
+  );
+}
+
 export function StatTile({ icon, value, label, color }: { icon: keyof typeof Ionicons.glyphMap; value: string; label: string; color?: string }) {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -85,6 +100,12 @@ const useStyles = makeStyles((colors) => ({
   primaryText: { fontSize: 16, fontWeight: "800" },
   softButton: { minHeight: 46, borderRadius: 15, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   softText: { fontSize: 14, fontWeight: "800" },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingVertical: 14 },
+  headerText: { flex: 1, gap: 2 },
+  headerTitle: { color: colors.onSurface, fontSize: 24, fontWeight: "900" },
+  headerSub: { color: colors.muted, fontSize: 12, fontWeight: "600" },
+  headerBadge: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.brandPrimary, alignItems: "center", justifyContent: "center" },
+  headerBadgeText: { fontSize: 20 },
   titleBlock: { flex: 1, gap: 4 },
   eyebrow: { color: colors.brandPrimary, fontSize: 12, fontWeight: "800", letterSpacing: 1.4, textTransform: "uppercase" },
   title: { color: colors.onSurface, fontSize: 22, lineHeight: 28, fontWeight: "800", letterSpacing: -0.6 },
