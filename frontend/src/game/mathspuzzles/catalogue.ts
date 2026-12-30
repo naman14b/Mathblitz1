@@ -6872,14 +6872,13 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       ]
     ],
     "bank": [
-      "33",
+      "137",
+      "165",
       "7",
       "4",
-      "165",
-      "137",
+      "141",
       "5",
-      "970",
-      "141"
+      "33"
     ],
     "timeLimitSeconds": 120
   },
@@ -7217,13 +7216,11 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       ]
     ],
     "bank": [
-      "1960",
       "503",
       "28",
-      "2",
-      "1958",
-      "28",
       "490",
+      "1960",
+      "28",
       "52"
     ],
     "timeLimitSeconds": 120
@@ -7562,12 +7559,10 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       ]
     ],
     "bank": [
-      "35784",
-      "19",
-      "131",
-      "4",
-      "9",
       "3976",
+      "4",
+      "131",
+      "19",
       "1",
       "11"
     ],
@@ -7907,14 +7902,12 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       ]
     ],
     "bank": [
-      "24",
-      "22",
-      "8",
-      "6",
-      "36",
       "28",
+      "29",
+      "22",
       "4",
-      "29"
+      "6",
+      "24"
     ],
     "timeLimitSeconds": 120
   },
@@ -7966,7 +7959,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "1170",
+          "value": "234",
           "isBlank": false
         }
       ],
@@ -8028,7 +8021,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "5",
+          "value": "6",
           "isBlank": true
         }
       ],
@@ -8066,7 +8059,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "243",
+          "value": "48",
           "isBlank": false
         },
         {
@@ -8086,7 +8079,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "230",
+          "value": "35",
           "isBlank": false
         },
         {
@@ -8106,7 +8099,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "234",
+          "value": "39",
           "isBlank": false
         }
       ],
@@ -8206,7 +8199,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "3645",
+          "value": "720",
           "isBlank": false
         },
         {
@@ -8226,12 +8219,12 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "32805",
+          "value": "6480",
           "isBlank": false
         },
         {
           "type": "operator",
-          "value": "*",
+          "value": "+",
           "isBlank": false
         },
         {
@@ -8246,19 +8239,17 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "295245",
+          "value": "6489",
           "isBlank": false
         }
       ]
     ],
     "bank": [
-      "15",
-      "5",
-      "13",
-      "295273",
-      "9",
       "45",
+      "9",
       "4",
+      "6",
+      "15",
       "189"
     ],
     "timeLimitSeconds": 120
@@ -8311,7 +8302,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "82",
+          "value": "41",
           "isBlank": true
         }
       ],
@@ -8342,7 +8333,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "operator",
-          "value": "/",
+          "value": "-",
           "isBlank": false
         }
       ],
@@ -8411,7 +8402,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "19",
+          "value": "17",
           "isBlank": false
         },
         {
@@ -8431,7 +8422,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "33",
+          "value": "31",
           "isBlank": false
         },
         {
@@ -8451,7 +8442,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "41",
+          "value": "39",
           "isBlank": true
         }
       ],
@@ -8551,7 +8542,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "-66",
+          "value": "-8",
           "isBlank": false
         },
         {
@@ -8561,7 +8552,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "11",
+          "value": "8",
           "isBlank": true
         },
         {
@@ -8571,7 +8562,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-6",
+          "value": "-1",
           "isBlank": false
         },
         {
@@ -8591,20 +8582,18 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "20",
+          "value": "25",
           "isBlank": false
         }
       ]
     ],
     "bank": [
+      "15",
+      "39",
       "41",
       "26",
-      "62",
-      "11",
-      "41",
       "12",
-      "64",
-      "15"
+      "8"
     ],
     "timeLimitSeconds": 120
   },
@@ -8636,7 +8625,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-225",
+          "value": "-15",
           "isBlank": false
         },
         {
@@ -8656,7 +8645,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-15",
+          "value": "-1",
           "isBlank": true
         }
       ],
@@ -8756,7 +8745,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "24",
+          "value": "38",
           "isBlank": true
         },
         {
@@ -8776,7 +8765,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-9",
+          "value": "5",
           "isBlank": false
         },
         {
@@ -8796,7 +8785,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "3",
+          "value": "17",
           "isBlank": false
         }
       ],
@@ -8896,7 +8885,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "144",
+          "value": "228",
           "isBlank": true
         },
         {
@@ -8916,7 +8905,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "134",
+          "value": "218",
           "isBlank": true
         },
         {
@@ -8936,20 +8925,18 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "528",
+          "value": "260",
           "isBlank": false
         }
       ]
     ],
     "bank": [
-      "10",
-      "24",
+      "38",
       "33",
-      "134",
-      "144",
-      "-15",
-      "176",
-      "3"
+      "228",
+      "218",
+      "10",
+      "-1"
     ],
     "timeLimitSeconds": 120
   },
@@ -8981,7 +8968,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "60",
+          "value": "30",
           "isBlank": true
         },
         {
@@ -9001,7 +8988,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "30",
+          "value": "15",
           "isBlank": false
         }
       ],
@@ -9101,7 +9088,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "2475",
+          "value": "0",
           "isBlank": false
         },
         {
@@ -9121,7 +9108,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "15",
+          "value": "0",
           "isBlank": false
         },
         {
@@ -9141,7 +9128,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "55",
+          "value": "40",
           "isBlank": false
         }
       ],
@@ -9241,7 +9228,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "225",
+          "value": "0",
           "isBlank": false
         },
         {
@@ -9261,7 +9248,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "675",
+          "value": "0",
           "isBlank": false
         },
         {
@@ -9281,20 +9268,19 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "682",
+          "value": "7",
           "isBlank": false
         }
       ]
     ],
     "bank": [
-      "30",
-      "25",
-      "40",
-      "11",
-      "15",
-      "2",
       "13",
-      "3"
+      "40",
+      "25",
+      "2",
+      "3",
+      "15",
+      "30"
     ],
     "timeLimitSeconds": 120
   },
@@ -9346,7 +9332,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "220",
+          "value": "20",
           "isBlank": false
         }
       ],
@@ -9408,7 +9394,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "11",
+          "value": "10",
           "isBlank": false
         }
       ],
@@ -9446,7 +9432,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "87",
+          "value": "69",
           "isBlank": true
         },
         {
@@ -9466,7 +9452,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "63",
+          "value": "45",
           "isBlank": false
         },
         {
@@ -9486,7 +9472,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "20",
+          "value": "2",
           "isBlank": true
         }
       ],
@@ -9586,7 +9572,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "83",
+          "value": "65",
           "isBlank": false
         },
         {
@@ -9606,7 +9592,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "285",
+          "value": "39",
           "isBlank": true
         },
         {
@@ -9616,7 +9602,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "5",
+          "value": "3",
           "isBlank": false
         },
         {
@@ -9626,21 +9612,17 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "57",
+          "value": "13",
           "isBlank": false
         }
       ]
     ],
     "bank": [
-      "57",
-      "87",
-      "74",
-      "44",
       "51",
-      "30",
-      "17",
-      "20",
-      "43"
+      "43",
+      "69",
+      "39",
+      "2"
     ],
     "timeLimitSeconds": 120
   },
@@ -9692,7 +9674,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "1665",
+          "value": "185",
           "isBlank": true
         }
       ],
@@ -9754,7 +9736,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "9",
+          "value": "5",
           "isBlank": false
         }
       ],
@@ -9792,7 +9774,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "162",
+          "value": "1",
           "isBlank": true
         },
         {
@@ -9812,7 +9794,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "2268",
+          "value": "14",
           "isBlank": false
         },
         {
@@ -9832,7 +9814,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "185",
+          "value": "37",
           "isBlank": false
         }
       ],
@@ -9932,7 +9914,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "135",
+          "value": "-26",
           "isBlank": false
         },
         {
@@ -9952,7 +9934,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "135",
+          "value": "-26",
           "isBlank": false
         },
         {
@@ -9972,20 +9954,17 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "173",
+          "value": "12",
           "isBlank": true
         }
       ]
     ],
     "bank": [
-      "185",
+      "12",
       "14",
       "1",
-      "736",
-      "173",
-      "162",
+      "185",
       "23",
-      "184",
       "1"
     ],
     "timeLimitSeconds": 120
@@ -10138,7 +10117,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "168",
+          "value": "77",
           "isBlank": true
         },
         {
@@ -10158,7 +10137,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "182",
+          "value": "91",
           "isBlank": true
         },
         {
@@ -10178,7 +10157,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "364",
+          "value": "182",
           "isBlank": false
         }
       ],
@@ -10278,7 +10257,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "150",
+          "value": "59",
           "isBlank": false
         },
         {
@@ -10298,7 +10277,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "132",
+          "value": "41",
           "isBlank": false
         },
         {
@@ -10318,21 +10297,18 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "264",
+          "value": "82",
           "isBlank": false
         }
       ]
     ],
     "bank": [
-      "14",
-      "182",
-      "17",
-      "2",
+      "77",
       "165",
-      "182",
-      "35",
-      "563",
-      "168"
+      "14",
+      "17",
+      "91",
+      "182"
     ],
     "timeLimitSeconds": 120
   },
@@ -10384,7 +10360,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "435",
+          "value": "29",
           "isBlank": true
         }
       ],
@@ -10415,7 +10391,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "operator",
-          "value": "/",
+          "value": "-",
           "isBlank": false
         }
       ],
@@ -10484,7 +10460,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "203",
+          "value": "14",
           "isBlank": true
         },
         {
@@ -10494,7 +10470,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "5",
+          "value": "7",
           "isBlank": true
         },
         {
@@ -10504,7 +10480,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "1015",
+          "value": "98",
           "isBlank": true
         },
         {
@@ -10524,7 +10500,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "29",
+          "value": "14",
           "isBlank": false
         }
       ],
@@ -10624,7 +10600,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "2639",
+          "value": "182",
           "isBlank": false
         },
         {
@@ -10644,7 +10620,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "158340",
+          "value": "1092",
           "isBlank": false
         },
         {
@@ -10654,7 +10630,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "10",
+          "value": "12",
           "isBlank": false
         },
         {
@@ -10664,20 +10640,19 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "15834",
+          "value": "91",
           "isBlank": false
         }
       ]
     ],
     "bank": [
-      "15",
       "-10",
-      "5",
-      "34",
-      "203",
-      "203",
+      "98",
+      "15",
       "6",
+      "7",
       "29",
+      "14",
       "21"
     ],
     "timeLimitSeconds": 120
@@ -10830,7 +10805,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "539",
+          "value": "33",
           "isBlank": false
         },
         {
@@ -10850,7 +10825,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "17",
+          "value": "1",
           "isBlank": true
         },
         {
@@ -10860,7 +10835,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "8",
+          "value": "17",
           "isBlank": false
         },
         {
@@ -10870,7 +10845,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "136",
+          "value": "17",
           "isBlank": true
         }
       ],
@@ -10970,7 +10945,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "49",
+          "value": "3",
           "isBlank": false
         },
         {
@@ -10990,7 +10965,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "50",
+          "value": "4",
           "isBlank": false
         },
         {
@@ -11010,21 +10985,19 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "13",
+          "value": "-33",
           "isBlank": true
         }
       ]
     ],
     "bank": [
-      "1",
-      "13",
-      "33",
-      "39",
       "17",
       "10",
-      "44",
-      "32",
-      "17"
+      "33",
+      "1",
+      "1",
+      "-33",
+      "32"
     ],
     "timeLimitSeconds": 120
   },
@@ -11362,15 +11335,12 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       ]
     ],
     "bank": [
-      "1864",
-      "522",
       "21",
+      "522",
       "13",
-      "2",
-      "10",
-      "35",
       "4",
-      "16776"
+      "10",
+      "35"
     ],
     "timeLimitSeconds": 120
   },
@@ -11522,7 +11492,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "11424",
+          "value": "1428",
           "isBlank": true
         },
         {
@@ -11600,7 +11570,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "8",
+          "value": "7",
           "isBlank": true
         },
         {
@@ -11662,7 +11632,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "1428",
+          "value": "204",
           "isBlank": false
         },
         {
@@ -11682,7 +11652,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "1440",
+          "value": "216",
           "isBlank": false
         },
         {
@@ -11702,21 +11672,21 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "8640",
+          "value": "1296",
           "isBlank": false
         }
       ]
     ],
     "bank": [
-      "2",
+      "7",
       "12",
-      "8",
-      "3",
-      "10",
-      "476",
-      "1428",
+      "14",
       "34",
-      "14"
+      "3",
+      "476",
+      "2",
+      "10",
+      "1428"
     ],
     "timeLimitSeconds": 120
   },
@@ -11768,7 +11738,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "638",
+          "value": "319",
           "isBlank": false
         }
       ],
@@ -11830,7 +11800,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "2",
+          "value": "11",
           "isBlank": false
         }
       ],
@@ -11868,7 +11838,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "321",
+          "value": "31",
           "isBlank": false
         },
         {
@@ -11888,7 +11858,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "341",
+          "value": "51",
           "isBlank": true
         },
         {
@@ -11908,7 +11878,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "319",
+          "value": "29",
           "isBlank": true
         }
       ],
@@ -12008,7 +11978,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "3396",
+          "value": "-7",
           "isBlank": false
         },
         {
@@ -12018,7 +11988,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "12",
+          "value": "7",
           "isBlank": false
         },
         {
@@ -12028,12 +11998,12 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "2264",
+          "value": "-1",
           "isBlank": true
         },
         {
           "type": "operator",
-          "value": "/",
+          "value": "-",
           "isBlank": false
         },
         {
@@ -12048,21 +12018,18 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "283",
+          "value": "-9",
           "isBlank": true
         }
       ]
     ],
     "bank": [
       "11",
-      "293",
-      "283",
-      "3516",
+      "-9",
       "29",
-      "283",
-      "319",
-      "34",
-      "341"
+      "51",
+      "-1",
+      "29"
     ],
     "timeLimitSeconds": 120
   },
@@ -12354,7 +12321,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "16898",
+          "value": "2414",
           "isBlank": false
         },
         {
@@ -12364,7 +12331,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "7",
+          "value": "2",
           "isBlank": true
         },
         {
@@ -12374,7 +12341,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "2414",
+          "value": "1207",
           "isBlank": true
         },
         {
@@ -12394,21 +12361,18 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "2430",
+          "value": "1223",
           "isBlank": false
         }
       ]
     ],
     "bank": [
-      "7",
-      "624",
+      "319",
+      "1207",
       "312",
       "4",
-      "40",
-      "3",
-      "2414",
-      "7440",
-      "319"
+      "624",
+      "2"
     ],
     "timeLimitSeconds": 120
   },
@@ -12560,7 +12524,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "18404",
+          "value": "9202",
           "isBlank": false
         },
         {
@@ -12700,7 +12664,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "9202",
+          "value": "4601",
           "isBlank": false
         },
         {
@@ -12720,7 +12684,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "137130",
+          "value": "4541",
           "isBlank": true
         },
         {
@@ -12730,7 +12694,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "15",
+          "value": "19",
           "isBlank": true
         },
         {
@@ -12740,21 +12704,18 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "9142",
+          "value": "239",
           "isBlank": false
         }
       ]
     ],
     "bank": [
       "132",
-      "9146",
-      "15",
-      "9187",
+      "19",
+      "4541",
       "11",
-      "12",
-      "9240",
-      "9146",
-      "9142"
+      "9187",
+      "9240"
     ],
     "timeLimitSeconds": 120
   },
@@ -13086,21 +13047,18 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "143256",
+          "value": "17907",
           "isBlank": true
         }
       ]
     ],
     "bank": [
-      "17950",
-      "15",
-      "17935",
-      "17907",
       "17904",
-      "11",
       "17904",
       "36",
-      "17935",
+      "15",
+      "17907",
+      "11",
       "1196"
     ],
     "timeLimitSeconds": 120
@@ -13153,7 +13111,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-580",
+          "value": "-29",
           "isBlank": false
         }
       ],
@@ -13184,7 +13142,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "operator",
-          "value": "/",
+          "value": "-",
           "isBlank": false
         }
       ],
@@ -13253,7 +13211,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "-550",
+          "value": "-890",
           "isBlank": true
         },
         {
@@ -13273,7 +13231,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-493",
+          "value": "-833",
           "isBlank": true
         },
         {
@@ -13293,7 +13251,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-29",
+          "value": "-49",
           "isBlank": true
         }
       ],
@@ -13393,7 +13351,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "-570",
+          "value": "-910",
           "isBlank": true
         },
         {
@@ -13413,7 +13371,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-611",
+          "value": "-951",
           "isBlank": false
         },
         {
@@ -13433,22 +13391,18 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-617",
+          "value": "-957",
           "isBlank": false
         }
       ]
     ],
     "bank": [
-      "-654",
-      "-570",
+      "-49",
+      "41",
       "14",
-      "-493",
-      "4",
-      "-3893",
-      "-550",
-      "-654",
-      "-29",
-      "41"
+      "-910",
+      "-890",
+      "-833"
     ],
     "timeLimitSeconds": 120
   },
@@ -13600,7 +13554,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "252",
+          "value": "28",
           "isBlank": true
         },
         {
@@ -13678,7 +13632,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "9",
+          "value": "7",
           "isBlank": false
         },
         {
@@ -13740,7 +13694,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "28",
+          "value": "4",
           "isBlank": false
         },
         {
@@ -13760,7 +13714,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "67",
+          "value": "43",
           "isBlank": false
         },
         {
@@ -13780,21 +13734,18 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "83",
+          "value": "59",
           "isBlank": false
         }
       ]
     ],
     "bank": [
-      "44",
-      "13",
-      "28",
       "3",
-      "16",
-      "20",
-      "118",
+      "44",
       "-18",
-      "49",
+      "16",
+      "28",
+      "13",
       "45"
     ],
     "timeLimitSeconds": 120
@@ -14127,21 +14078,19 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "6918",
+          "value": "1153",
           "isBlank": false
         }
       ]
     ],
     "bank": [
-      "1096",
-      "1203",
-      "192",
-      "1120",
-      "97280",
       "48",
-      "1",
-      "4",
       "140",
+      "192",
+      "1",
+      "1096",
+      "4",
+      "1120",
       "18"
     ],
     "timeLimitSeconds": 120
@@ -14434,7 +14383,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "768",
+          "value": "64",
           "isBlank": true
         },
         {
@@ -14444,7 +14393,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "12",
+          "value": "8",
           "isBlank": true
         },
         {
@@ -14454,7 +14403,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "64",
+          "value": "8",
           "isBlank": true
         },
         {
@@ -14474,22 +14423,20 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "109",
+          "value": "53",
           "isBlank": false
         }
       ]
     ],
     "bank": [
+      "8",
       "12",
       "64",
-      "5",
-      "12",
-      "42",
       "8",
-      "44",
       "64",
       "6",
-      "64"
+      "44",
+      "8"
     ],
     "timeLimitSeconds": 120
   },
@@ -14521,12 +14468,12 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "580",
+          "value": "29",
           "isBlank": true
         },
         {
           "type": "operator",
-          "value": "/",
+          "value": "-",
           "isBlank": false
         },
         {
@@ -14541,7 +14488,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "29",
+          "value": "9",
           "isBlank": false
         }
       ],
@@ -14641,7 +14588,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "62",
+          "value": "42",
           "isBlank": true
         },
         {
@@ -14661,7 +14608,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "29",
+          "value": "9",
           "isBlank": true
         },
         {
@@ -14681,7 +14628,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "29",
+          "value": "9",
           "isBlank": false
         }
       ],
@@ -14781,7 +14728,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "592",
+          "value": "54",
           "isBlank": true
         },
         {
@@ -14791,7 +14738,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "8",
+          "value": "9",
           "isBlank": false
         },
         {
@@ -14801,7 +14748,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "74",
+          "value": "6",
           "isBlank": true
         },
         {
@@ -14821,22 +14768,19 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "82",
+          "value": "14",
           "isBlank": true
         }
       ]
     ],
     "bank": [
-      "29",
-      "984",
+      "54",
+      "14",
       "21",
-      "82",
-      "12",
-      "62",
-      "29",
-      "74",
-      "74",
-      "1968"
+      "9",
+      "6",
+      "42",
+      "29"
     ],
     "timeLimitSeconds": 120
   },
@@ -15174,16 +15118,12 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       ]
     ],
     "bank": [
-      "7",
-      "6",
-      "50",
-      "4782",
-      "444",
-      "535534",
-      "2",
-      "33474",
       "35",
-      "394"
+      "444",
+      "394",
+      "50",
+      "2",
+      "6"
     ],
     "timeLimitSeconds": 120
   },
@@ -15235,7 +15175,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-2280",
+          "value": "-120",
           "isBlank": true
         }
       ],
@@ -15297,7 +15237,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "19",
+          "value": "20",
           "isBlank": false
         }
       ],
@@ -15335,7 +15275,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "-120",
+          "value": "-1",
           "isBlank": false
         },
         {
@@ -15345,7 +15285,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "11",
+          "value": "6",
           "isBlank": false
         },
         {
@@ -15355,7 +15295,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-1320",
+          "value": "-6",
           "isBlank": false
         },
         {
@@ -15375,7 +15315,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-120",
+          "value": "-6",
           "isBlank": true
         }
       ],
@@ -15475,7 +15415,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "-960",
+          "value": "-8",
           "isBlank": false
         },
         {
@@ -15495,7 +15435,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-994",
+          "value": "-42",
           "isBlank": false
         },
         {
@@ -15515,22 +15455,16 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "-34790",
+          "value": "-294",
           "isBlank": false
         }
       ]
     ],
     "bank": [
-      "17",
-      "-6",
-      "6",
-      "13",
-      "5",
-      "-120",
-      "-90454",
       "7",
-      "-120",
-      "13"
+      "-6",
+      "-6",
+      "-120"
     ],
     "timeLimitSeconds": 120
   },
@@ -15682,7 +15616,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "8250",
+          "value": "165",
           "isBlank": false
         },
         {
@@ -15702,7 +15636,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "55",
+          "value": "11",
           "isBlank": false
         },
         {
@@ -15722,7 +15656,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "275",
+          "value": "55",
           "isBlank": false
         }
       ],
@@ -15760,7 +15694,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "10",
+          "value": "11",
           "isBlank": false
         },
         {
@@ -15822,7 +15756,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "825",
+          "value": "15",
           "isBlank": false
         },
         {
@@ -15842,7 +15776,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "853",
+          "value": "43",
           "isBlank": false
         },
         {
@@ -15862,21 +15796,15 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "815",
+          "value": "5",
           "isBlank": true
         }
       ]
     ],
     "bank": [
-      "42",
+      "5",
       "7",
-      "839",
-      "6",
-      "826",
-      "815",
-      "11",
-      "809",
-      "15",
+      "42",
       "5"
     ],
     "timeLimitSeconds": 120
@@ -16029,7 +15957,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "8352",
+          "value": "696",
           "isBlank": false
         },
         {
@@ -16169,7 +16097,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "696",
+          "value": "58",
           "isBlank": false
         },
         {
@@ -16189,7 +16117,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "696",
+          "value": "58",
           "isBlank": false
         },
         {
@@ -16209,22 +16137,19 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "743",
+          "value": "105",
           "isBlank": true
         }
       ]
     ],
     "bank": [
-      "11684",
-      "47",
-      "7",
-      "58",
-      "151892",
-      "12",
       "11",
+      "7",
+      "47",
+      "12",
+      "58",
       "65",
-      "727",
-      "743"
+      "105"
     ],
     "timeLimitSeconds": 120
   },
@@ -16276,7 +16201,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "372",
+          "value": "62",
           "isBlank": true
         }
       ],
@@ -16338,7 +16263,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "6",
+          "value": "2",
           "isBlank": true
         }
       ],
@@ -16376,7 +16301,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "225",
+          "value": "132",
           "isBlank": false
         },
         {
@@ -16396,7 +16321,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "75",
+          "value": "44",
           "isBlank": false
         },
         {
@@ -16416,7 +16341,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "62",
+          "value": "31",
           "isBlank": false
         }
       ],
@@ -16516,7 +16441,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
       [
         {
           "type": "number",
-          "value": "1390",
+          "value": "185",
           "isBlank": true
         },
         {
@@ -16536,7 +16461,7 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "278",
+          "value": "37",
           "isBlank": false
         },
         {
@@ -16556,23 +16481,18 @@ export const MATHS_CATALOGUE: MathsPuzzle[] = [
         },
         {
           "type": "number",
-          "value": "228",
+          "value": "-13",
           "isBlank": false
         }
       ]
     ],
     "bank": [
-      "205",
-      "23",
-      "278",
-      "45",
-      "153",
-      "52",
-      "8",
+      "185",
       "57",
+      "2",
       "13",
-      "6",
-      "62"
+      "62",
+      "45"
     ],
     "timeLimitSeconds": 120
   },
