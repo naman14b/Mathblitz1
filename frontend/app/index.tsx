@@ -453,7 +453,7 @@ export default function Index() {
   };
   const startGame = async (gateLevel: number | null = null) => {
     setSpeedGateLevel(gateLevel);
-    const next = markPlayedToday(applyStreakFreeze(profile));
+    const next = markPlayedToday(profile);
     setProfile(next); await saveProfile(next); setScreen("game");
   };
   // Sends a score to the leaderboard, and gives the Grand Champion badge if it made the top 3
