@@ -1,3 +1,5 @@
+import type { DailyGiftState } from "./dailyGift";
+
 export type AgeGroupId = "6-7" | "8-10" | "11-13" | "14-16" | "17-20" | "21+";
 
 // --- Avatar Definitions -------------------------------------------------------
@@ -75,6 +77,8 @@ export type AppSettings = {
   sound: boolean;
   vibration: boolean;
   themeMode?: ThemeMode;
+  /** Hour of the daily reminder, or null when it is off. */
+  reminderHour?: number | null;
 };
 
 // --- Sudoku Types -------------------------------------------------------------
@@ -179,6 +183,9 @@ export type LocalProfile = {
   dailyChallengeScore: number;
   dailyChallengeCompleted: boolean;
 
+  // Daily gift
+  dailyGift: DailyGiftState;
+
   // Achievements
   earnedAchievements: Record<AchievementId, string>; // achievementId -> ISO date earned
   equippedAchievementBadge: AchievementId | null;
@@ -238,6 +245,9 @@ export const DEFAULT_PROFILE: LocalProfile = {
   dailyChallengeDate: null,
   dailyChallengeScore: 0,
   dailyChallengeCompleted: false,
+
+  // Daily gift
+  dailyGift: { opened: 0, lastDate: null },
 
   // Achievements
   earnedAchievements: {} as Record<AchievementId, string>,
@@ -312,24 +322,24 @@ export type ThemeDef = {
   id: ThemeId;
   name: string;
   emoji: string;
-  price: number; // 0 = free
+  price: number; // tokens, 0 = free
   tag?: string;  // e.g. "Festival"
   accentColor: string; // preview swatch
 };
 
 export const THEMES: ThemeDef[] = [
   { id: "classic",   name: "Classic Maths", emoji: "☀️",  price: 0,  accentColor: "#FF6B35" },
-  { id: "cosmic",    name: "Cosmic",        emoji: "🌌",  price: 49, accentColor: "#7C3AED" },
-  { id: "ocean",     name: "Ocean",         emoji: "🌊",  price: 49, accentColor: "#0369A1" },
-  { id: "forest",    name: "Forest",        emoji: "🌲",  price: 49, accentColor: "#15803D" },
-  { id: "candy",     name: "Candy",         emoji: "🌈",  price: 49, accentColor: "#EC4899" },
-  { id: "neon",      name: "Neon",          emoji: "⚡",  price: 49, accentColor: "#00F0FF" },
-  { id: "volcano",   name: "Volcano",       emoji: "🔥",  price: 49, accentColor: "#DC2626" },
-  { id: "diwali",    name: "Diwali",        emoji: "🪔",  price: 49, tag: "Festival", accentColor: "#F59E0B" },
-  { id: "holi",      name: "Holi",          emoji: "🎨",  price: 49, tag: "Festival", accentColor: "#A855F7" },
-  { id: "christmas", name: "Christmas",     emoji: "🎄",  price: 49, tag: "Festival", accentColor: "#16A34A" },
-  { id: "eid",       name: "Eid",           emoji: "🌙",  price: 49, tag: "Festival", accentColor: "#0EA5E9" },
-  { id: "midnight",  name: "Midnight",      emoji: "🖤",  price: 49, accentColor: "#334155" },
+  { id: "cosmic",    name: "Cosmic",        emoji: "🌌",  price: 150, accentColor: "#7C3AED" },
+  { id: "ocean",     name: "Ocean",         emoji: "🌊",  price: 150, accentColor: "#0369A1" },
+  { id: "forest",    name: "Forest",        emoji: "🌲",  price: 150, accentColor: "#15803D" },
+  { id: "candy",     name: "Candy",         emoji: "🌈",  price: 150, accentColor: "#EC4899" },
+  { id: "neon",      name: "Neon",          emoji: "⚡",  price: 150, accentColor: "#00F0FF" },
+  { id: "volcano",   name: "Volcano",       emoji: "🔥",  price: 150, accentColor: "#DC2626" },
+  { id: "diwali",    name: "Diwali",        emoji: "🪔",  price: 200, tag: "Festival", accentColor: "#F59E0B" },
+  { id: "holi",      name: "Holi",          emoji: "🎨",  price: 200, tag: "Festival", accentColor: "#A855F7" },
+  { id: "christmas", name: "Christmas",     emoji: "🎄",  price: 200, tag: "Festival", accentColor: "#16A34A" },
+  { id: "eid",       name: "Eid",           emoji: "🌙",  price: 200, tag: "Festival", accentColor: "#0EA5E9" },
+  { id: "midnight",  name: "Midnight",      emoji: "🖤",  price: 150, accentColor: "#334155" },
 ];
 
 // --- Premium Badge Definitions ------------------------------------------------

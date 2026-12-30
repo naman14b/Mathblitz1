@@ -28,10 +28,11 @@ const MEDALS = ["🥇", "🥈", "🥉"];
 
 type LeaderboardsProps = {
   profile: LocalProfile;
+  isActive?: boolean;
   onBack: () => void;
 };
 
-export function Leaderboards({ profile, onBack }: LeaderboardsProps) {
+export function Leaderboards({ profile, isActive = true, onBack }: LeaderboardsProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -42,7 +43,9 @@ export function Leaderboards({ profile, onBack }: LeaderboardsProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // This tab stays mounted while hidden, so load again each time it opens
   useEffect(() => {
+    if (!isActive) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -60,7 +63,7 @@ export function Leaderboards({ profile, onBack }: LeaderboardsProps) {
     return () => {
       cancelled = true;
     };
-  }, [timeframe, ageGroup]);
+  }, [timeframe, ageGroup, isActive]);
 
   const myEntry = rows.find(
     (r) => r.username.toLowerCase() === (profile.playerName ?? "").toLowerCase()

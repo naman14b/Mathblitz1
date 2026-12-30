@@ -5,6 +5,7 @@ export default ({ config }: { config: ExpoConfig }): ExpoConfig => ({
   plugins: [
     ...(config.plugins ?? []),
     "expo-audio",
+    ["expo-notifications", { icon: "./assets/images/notification-icon.png", color: "#FF6B35" }],
     [
       "react-native-google-mobile-ads",
       {

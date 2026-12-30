@@ -6,7 +6,7 @@ import { GameResult } from "@/src/game/types";
 import { BrandMark, PrimaryButton, ScreenTitle, SoftButton, StatTile } from "@/src/components/ui";
 import { makeStyles, useTheme } from "@/src/theme";
 import { AdBanner } from "@/src/components/AdBanner";
-import { showRewardedAd } from "@/src/services/ads";
+import { REWARDED_ADS_AVAILABLE, showRewardedAd } from "@/src/services/ads";
 
 const SARCASM_BEST = [
   "Look at you breaking records! The calculator is shaking.",
@@ -136,7 +136,7 @@ export function Results({
         ) : null}
 
         {/* Rewarded Ad Bonus Tokens Card */}
-        <Pressable
+        {REWARDED_ADS_AVAILABLE ? <Pressable
           onPress={handleWatchAd}
           disabled={adRewardClaimed || isAdLoading}
           style={[styles.adRewardCard, adRewardClaimed && styles.adRewardClaimed]}
@@ -154,7 +154,7 @@ export function Results({
               {adRewardClaimed ? "Tokens added to your wallet" : "Support FunGanit & double your reward!"}
             </Text>
           </View>
-        </Pressable>
+        </Pressable> : null}
 
         <View style={styles.stats}>
           <StatTile icon="checkmark-circle" value={`${result.accuracy}%`} label="Accuracy" color={colors.surfaceTertiary} />

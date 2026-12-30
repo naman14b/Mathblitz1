@@ -34,7 +34,7 @@ import { recordQuestEvent } from "@/src/game/questStore";
 import { playSound } from "@/src/game/sounds";
 import { LocalProfile, QuestionAttempt } from "@/src/game/types";
 import { getLevelImage } from "@/src/game/levelAssets";
-import { showRewardedAd } from "@/src/services/ads";
+import { REWARDED_ADS_AVAILABLE, showRewardedAd } from "@/src/services/ads";
 import { elapsedMs, recordForCoach } from "@/src/game/coachRecording";
 
 interface JourneyPlayScreenProps {
@@ -221,7 +221,7 @@ export function JourneyPlayScreen({
     (reason: "timeout" | "lives") => {
       if (timerRef.current) clearInterval(timerRef.current);
 
-      if (!hasUsedReviveRef.current) {
+      if (!hasUsedReviveRef.current && REWARDED_ADS_AVAILABLE) {
         setReviveReason(reason);
         setShowReviveModal(true);
       } else {

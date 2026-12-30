@@ -35,6 +35,9 @@ export {
   isTestMode,
 };
 
+/** False on the website, which has no ads. */
+export const REWARDED_ADS_AVAILABLE: boolean = true;
+
 // Legacy constant for backwards compatibility
 export const TEST_AD_UNITS = ADMOB_TEST_IDS;
 

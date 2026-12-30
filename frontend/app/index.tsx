@@ -31,13 +31,15 @@ import { getPlayerId } from "@/src/game/playerId";
 import { loadProfile, resetProfile, saveProfile } from "@/src/game/storage";
 import { loadJourneyState, resetJourneyState, submitSpeedGateResult, syncPendingJourneySubmissions } from "@/src/game/journey/storage";
 import { AchievementContext } from "@/src/game/achievements";
-import { markPlayedToday, withNewBadges } from "@/src/game/progress";
+import { getPuzzleStars, markPlayedToday, withNewBadges } from "@/src/game/progress";
+import { openDailyGift } from "@/src/game/dailyGift";
+import { requestReminderPermission, syncReminders } from "@/src/services/reminders";
 import { MathBossScreen } from "@/src/screens/MathBoss";
 import { AICoachScreen } from "@/src/screens/AICoachScreen";
 import { JourneyMapScreen } from "@/src/screens/JourneyMapScreen";
 import { JourneyPlayScreen } from "@/src/screens/JourneyPlayScreen";
 import { BottomNavBar, NavTab } from "@/src/components/BottomNavBar";
-import { AgeGroupId, AchievementId, ACHIEVEMENTS, AppSettings, AvatarId, AVATARS, DEFAULT_PROFILE, GameResult, LocalProfile, PremiumBadgeId, PREMIUM_BADGES, ThemeId, ThemeMode } from "@/src/game/types";
+import { AgeGroupId, AchievementId, ACHIEVEMENTS, AppSettings, AvatarId, AVATARS, DEFAULT_PROFILE, GameResult, LocalProfile, PremiumBadgeId, PREMIUM_BADGES, ThemeId, ThemeMode, THEMES } from "@/src/game/types";
 import { ThemeContext, getThemeColors, isNightTime, makeStyles, useTheme } from "@/src/theme";
 import { SurrealBackground } from "@/src/components/SurrealBackground";
 import { initAdMob, updateAdMobAudienceForAge } from "@/src/services/adMobService";
@@ -197,6 +199,19 @@ const GAME_SCREENS = new Set<Screen>([
   "journey-play",
 ]);
 
+// Opening one of these counts as playing today, which keeps the streak going
+const STREAK_SCREENS = new Set<Screen>([
+  "game",
+  "challenge",
+  "daily-challenge",
+  "sudoku-game",
+  "puzzle-game",
+  "journey-play",
+]);
+
+// Screens that show the wallpaper itself. The others put text straight on it, so it is softened there.
+const WALLPAPER_SCREENS = new Set<Screen>(["home", "journey-map", "journey-play"]);
+
 // Dark in day mode too, so the phone's status bar needs light icons
 const DARK_SCREENS = new Set<Screen>(["daily-challenge", "journey-map", "journey-play"]);
 
@@ -204,11 +219,13 @@ function PhoneScreenWrapper({
   children,
   isNight,
   paused = false,
+  dimmed = false,
   darkScreen = false,
 }: {
   children: React.ReactNode;
   isNight: boolean;
   paused?: boolean;
+  dimmed?: boolean;
   darkScreen?: boolean;
 }) {
   const { width: windowWidth } = useWindowDimensions();
@@ -225,7 +242,7 @@ function PhoneScreenWrapper({
       }}
     >
       <StatusBar style={isNight || darkScreen ? "light" : "dark"} />
-      <SurrealBackground paused={paused} />
+      <SurrealBackground paused={paused} dimmed={dimmed} />
       <View
         style={{
           flex: 1,
@@ -246,8 +263,17 @@ const ScreenContainer = PhoneScreenWrapper;
 
 export default function Index() {
   // Wrap the whole app in ThemeContext so every screen reacts to theme changes
-  const [screen, setScreen] = useState<Screen>("splash");
+  const [screen, setScreenState] = useState<Screen>("splash");
   const [profile, setProfile] = useState<LocalProfile>(DEFAULT_PROFILE);
+  const setScreen = useCallback((next: Screen) => {
+    setScreenState(next);
+    if (!STREAK_SCREENS.has(next)) return;
+    setProfile((current) => {
+      const played = markPlayedToday(current);
+      if (played !== current) void saveProfile(played);
+      return played;
+    });
+  }, []);
   const [result, setResult] = useState<GameResult | null>(null);
   const [newBest, setNewBest] = useState(false);
   const [challengeTier, setChallengeTier] = useState<ChallengeTier | null>(null);
@@ -410,7 +436,7 @@ export default function Index() {
       active = false;
       if (splashTimer) clearTimeout(splashTimer);
     };
-  }, []);
+  }, [setScreen]);
 
   // Cover a missed day as soon as the player is back, before anything counts today
   useEffect(() => {
@@ -451,10 +477,9 @@ export default function Index() {
     const next = { ...profile, hasOnboarded: true, ageGroup };
     setProfile(next); await saveProfile(next); setScreen("home");
   };
-  const startGame = async (gateLevel: number | null = null) => {
+  const startGame = (gateLevel: number | null = null) => {
     setSpeedGateLevel(gateLevel);
-    const next = markPlayedToday(profile);
-    setProfile(next); await saveProfile(next); setScreen("game");
+    setScreen("game");
   };
   // Sends a score to the leaderboard, and gives the Grand Champion badge if it made the top 3
   const submitScore = async (score: number, mode: "classic" | "daily") => {
@@ -495,7 +520,9 @@ export default function Index() {
     if (profile.playerName && profile.ageGroup) {
       void submitScore(gameResult.score, "classic");
     }
-    await processWinAndNavigate(next, "results", { gameResult });
+    // A round without a right answer doesn't count towards the next Math Boss
+    const won = gameResult.correct > 0;
+    await (won ? processWinAndNavigate : saveAndNavigate)(next, "results", { gameResult });
   };
   const finishChallenge = async (summary: { tier: ChallengeTier; correct: number; total: number; xp: number }) => {
     const today = localDateString();
@@ -548,7 +575,7 @@ export default function Index() {
 
   const openLeaderboards = () => setScreen("leaderboards");
   const updateSettings = async (settings: AppSettings) => { const next = { ...profile, settings }; setProfile(next); await saveProfile(next); };
-  const reset = async () => { await Promise.all([resetProfile(), resetJourneyState(), clearQuests(), clearStreakFreeze()]); setProfile(DEFAULT_PROFILE); setResult(null); setScreen("name"); };
+  const reset = async () => { await Promise.all([resetProfile(), resetJourneyState(), syncReminders(null, false), clearQuests(), clearStreakFreeze()]); setProfile(DEFAULT_PROFILE); setResult(null); setScreen("name"); };
   const openChallenge = (tier: ChallengeTier, rapid: boolean = false) => { setChallengeTier(tier); setChallengeRapidFire(rapid); setScreen("challenge"); };
 
   // ── Badge & Achievement handlers (Max 2 badges equipped at a time) ─────────
@@ -609,18 +636,54 @@ export default function Index() {
     await saveProfile(next);
   };
 
-  const purchaseTheme = async (id: ThemeId, utr?: string) => {
-    const already = profile.purchasedThemes ?? [];
-    const payments = profile.verifiedPayments ?? [];
+  const unlockTheme = async (id: ThemeId) => {
+    const price = THEMES.find((theme) => theme.id === id)?.price;
+    if (price === undefined || profile.purchasedThemes.includes(id) || profile.tokens < price) return;
     const next = {
       ...profile,
-      purchasedThemes: already.includes(id) ? already : [...already, id],
+      tokens: profile.tokens - price,
+      purchasedThemes: [...profile.purchasedThemes, id],
       activeTheme: id,
-      verifiedPayments: utr ? [...payments, { itemId: id, utr, date: new Date().toISOString() }] : payments,
     };
     setProfile(next);
     await saveProfile(next);
   };
+
+  const openGift = () => {
+    setProfile((current) => {
+      const opened = openDailyGift(current);
+      if (opened === current) return current;
+      const next = withNewBadges(opened);
+      void saveProfile(next);
+      return next;
+    });
+  };
+
+  // ── Daily reminder ────────────────────────────────────────────────────────
+  const reminderHour = profile.settings.reminderHour ?? null;
+  const setReminder = async (hour: number | null): Promise<boolean> => {
+    if (hour !== null && !(await requestReminderPermission())) {
+      showAlert("Notifications are off", "To get a daily reminder, allow notifications for FunGanit in your phone's settings.");
+      return false;
+    }
+    setProfile((current) => {
+      const next = { ...current, settings: { ...current.settings, reminderHour: hour } };
+      void saveProfile(next);
+      return next;
+    });
+    return true;
+  };
+
+  // Plans the coming week again whenever the player returns, plays or changes the time
+  useEffect(() => {
+    if (!profile.hasOnboarded) return;
+    const sync = () => void syncReminders(reminderHour, profile.lastPlayedDate === localDateString());
+    sync();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") sync();
+    });
+    return () => subscription.remove();
+  }, [profile.hasOnboarded, profile.lastPlayedDate, reminderHour]);
 
   useBackHandler(() => {
     let target = BACK_TARGETS[screen];
@@ -643,7 +706,7 @@ export default function Index() {
   if (screen === "name") {
     return (
       <ThemeContext.Provider value={themeContextValue}>
-        <PhoneScreenWrapper isNight={isNight}>
+        <PhoneScreenWrapper isNight={isNight} dimmed>
           <NameEntry onSave={saveName} />
         </PhoneScreenWrapper>
       </ThemeContext.Provider>
@@ -652,7 +715,7 @@ export default function Index() {
   if (screen === "age") {
     return (
       <ThemeContext.Provider value={themeContextValue}>
-        <PhoneScreenWrapper isNight={isNight}>
+        <PhoneScreenWrapper isNight={isNight} dimmed>
           <AgeSelection onSelect={chooseAge} />
         </PhoneScreenWrapper>
       </ThemeContext.Provider>
@@ -700,7 +763,9 @@ export default function Index() {
         toggleEquipBadge={toggleEquipBadge}
         purchasePremiumBadge={purchasePremiumBadge}
         activateTheme={activateTheme}
-        purchaseTheme={purchaseTheme}
+        unlockTheme={unlockTheme}
+        openGift={openGift}
+        setReminder={setReminder}
         saveName={saveName}
         changeAvatar={changeAvatar}
         chooseAge={chooseAge}
@@ -735,7 +800,7 @@ type AppShellProps = {
   setSelectedSudokuDifficulty: (d: SudokuDifficulty | null) => void;
   setSelectedSudokuLevel: (l: number | null) => void;
   setSelectedMathsPuzzle: (n: number | null) => void;
-  startGame: (gateLevel?: number | null) => Promise<void>;
+  startGame: (gateLevel?: number | null) => void;
   finishGame: (r: Omit<GameResult, "personalBest">) => Promise<void>;
   finishChallenge: (s: { tier: ChallengeTier; correct: number; total: number; xp: number }) => Promise<void>;
   finishDailyChallenge: (score: number) => Promise<void>;
@@ -752,7 +817,9 @@ type AppShellProps = {
   toggleEquipBadge: (id: string) => Promise<boolean>;
   purchasePremiumBadge: (id: PremiumBadgeId, utr?: string) => Promise<void>;
   activateTheme: (id: ThemeId) => Promise<void>;
-  purchaseTheme: (id: ThemeId, utr?: string) => Promise<void>;
+  unlockTheme: (id: ThemeId) => Promise<void>;
+  openGift: () => void;
+  setReminder: (hour: number | null) => Promise<boolean>;
   saveName: (name: string, avatar: AvatarId) => Promise<void>;
   changeAvatar: (avatar: AvatarId) => Promise<void>;
   chooseAge: (age: AgeGroupId) => Promise<void>;
@@ -772,7 +839,7 @@ function AppShell({
   startGame, finishGame, finishChallenge, finishDailyChallenge, openDailyChallenge, openLeaderboards,
   isDailyRewardClaimed, grantBonusTokens,
   updateSettings, reset, openChallenge,
-  equipAchievementBadge, equipPremiumBadge, toggleEquipBadge, purchasePremiumBadge, activateTheme, purchaseTheme,
+  equipAchievementBadge, equipPremiumBadge, toggleEquipBadge, purchasePremiumBadge, activateTheme, unlockTheme, openGift, setReminder,
   processWinAndNavigate, saveAndNavigate, onMathBossComplete, onMathBossLeave, changeAvatar, setChallengeRapidFire,
 }: AppShellProps) {
   const { isNight } = useTheme();
@@ -833,6 +900,8 @@ function AppShell({
         <HubTab isActive={screen === "home"}>
           <Home
             profile={profile}
+            onOpenGift={openGift}
+            onSetReminder={setReminder}
             isActive={screen === "home"}
             onPlay={() => startGame()}
             onJourney={() => setScreen("journey-map")}
@@ -991,7 +1060,7 @@ function AppShell({
 
       {visitedTabs["leaderboards"] && (
         <HubTab isActive={screen === "leaderboards"}>
-          <Leaderboards profile={profile} onBack={() => setScreen("home")} />
+          <Leaderboards profile={profile} isActive={screen === "leaderboards"} onBack={() => setScreen("home")} />
         </HubTab>
       )}
     </View>
@@ -1074,9 +1143,9 @@ function AppShell({
           difficulty={selectedSudokuDifficulty}
           gameNumber={selectedSudokuLevel}
           onBack={() => setScreen("sudoku-hub")}
-          onComplete={(puzzleId, mistakes, elapsedSeconds, playAgain) => {
+          onComplete={(puzzleId, mistakes, elapsedSeconds, hintsUsed, playAgain) => {
             void recordQuestEvent({ type: "sudoku" });
-            const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+            const stars = getPuzzleStars(mistakes, hintsUsed);
             const target: Screen = playAgain ? "sudoku-game" : "sudoku-hub";
             const currentBestTime = profile.sudokuBestTime?.[puzzleId];
             const newBestTime = (!currentBestTime || elapsedSeconds < currentBestTime) ? elapsedSeconds : currentBestTime;
@@ -1124,9 +1193,9 @@ function AppShell({
             profile={profile}
             puzzle={puzzle}
             onBack={() => setScreen("puzzles-hub")}
-            onComplete={(level, mistakes, elapsedSeconds, playAgain) => {
+            onComplete={(level, mistakes, elapsedSeconds, hintsUsed, playAgain) => {
               void recordQuestEvent({ type: "puzzle" });
-              const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+              const stars = getPuzzleStars(mistakes, hintsUsed);
               const target: Screen = playAgain ? "puzzle-game" : "puzzles-hub";
               const rawPrevTime = profile.mathsPuzzleBestTime?.[level] ?? (profile.mathsPuzzleBestTime as any)?.[String(level)];
               const prevBestTime = typeof rawPrevTime === "number" ? rawPrevTime : (rawPrevTime ? Number(rawPrevTime) : 0);
@@ -1219,6 +1288,7 @@ function AppShell({
         <Settings
           profile={profile}
           onSave={updateSettings}
+          onSetReminder={setReminder}
           onBack={() => setScreen("home")}
           onAge={() => setScreen("age")}
           onReset={reset}
@@ -1237,7 +1307,7 @@ function AppShell({
           profile={profile}
           onBack={() => setScreen("home")}
           onActivateTheme={activateTheme}
-          onPurchaseTheme={purchaseTheme}
+          onUnlockTheme={unlockTheme}
         />
       );
     }
@@ -1249,6 +1319,7 @@ function AppShell({
     <PhoneScreenWrapper
       isNight={isNight}
       paused={GAME_SCREENS.has(screen)}
+      dimmed={!WALLPAPER_SCREENS.has(screen)}
       darkScreen={DARK_SCREENS.has(screen)}
     >
       {renderHubTabs()}

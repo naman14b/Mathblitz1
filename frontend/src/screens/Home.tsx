@@ -17,6 +17,7 @@ import { BrandMark, IconButton, ScreenTitle, SoftButton, StatTile } from "@/src/
 import { makeStyles, useTheme } from "@/src/theme";
 import { getCurrentStreak, getStreakMilestone } from "@/src/game/progress";
 import { AdBanner } from "@/src/components/AdBanner";
+import { DailyGiftCard } from "@/src/components/DailyGiftCard";
 import { DailyQuestsCard } from "@/src/components/DailyQuestsCard";
 import { ProactiveCoachCard } from "@/src/components/ProactiveCoachCard";
 import { localDateString } from "@/src/utils/dates";
@@ -25,6 +26,8 @@ import { aiCoachApi } from "@/src/api/aiCoach";
 
 type HomeProps = {
   profile: LocalProfile;
+  onOpenGift: () => void;
+  onSetReminder: (hour: number) => Promise<boolean>;
   isActive?: boolean;
   onPlay: () => void;
   onJourney?: () => void;
@@ -188,12 +191,16 @@ const AnimatedStatTile = memo(function AnimatedStatTile({
 export function Home({
   profile,
   isActive = true,
+  onOpenGift,
+  onSetReminder,
   onPlay,
   onJourney,
   onSettings,
   onAge,
   onChallenge,
   onDailyChallenge,
+  onLeaderboards,
+  onThemeStore,
   onHowToPlay,
   onAICoach,
   onSudoku,
@@ -396,6 +403,8 @@ export function Home({
             onDismiss={() => setCoachInsight({ has_insight: false })}
           />
         ) : null}
+
+        <DailyGiftCard profile={profile} isActive={isActive} onOpenGift={onOpenGift} onSetReminder={onSetReminder} />
 
         {/* Streak System Card with 3-Day & 7-Day Interactive Challenges */}
         <View style={[styles.streakCard, isNight ? styles.streakCardNight : styles.streakCardDay]}>
@@ -737,6 +746,15 @@ export function Home({
             label="Best streak"
             color={isNight ? "rgba(16, 185, 129, 0.15)" : "#ECFDF5"}
           />
+        </View>
+
+        <View style={styles.moreRow}>
+          <SoftButton testID="home-leaderboards" onPress={onLeaderboards} icon="podium-outline" style={styles.moreBtn}>
+            Leaderboards
+          </SoftButton>
+          <SoftButton testID="home-themes" onPress={onThemeStore} icon="color-palette-outline" style={styles.moreBtn}>
+            Themes
+          </SoftButton>
         </View>
 
         <Text style={styles.tip}>
@@ -1199,6 +1217,8 @@ const useStyles = makeStyles((colors: any) => ({
   dailyBtnTextDone: {
     color: colors.onSurface,
   },
+  moreRow: { flexDirection: "row", gap: 10, marginTop: 12 },
+  moreBtn: { flex: 1, paddingHorizontal: 10 },
   tokenBar: {
     flexDirection: "row",
     alignItems: "center",

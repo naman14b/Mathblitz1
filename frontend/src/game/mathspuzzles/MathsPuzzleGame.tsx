@@ -14,20 +14,20 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { LocalProfile } from "@/src/game/types";
 import { MathsPuzzle, MathsGrid } from "./types";
 import { playSound } from "@/src/game/sounds";
+import { getPuzzleStars } from "@/src/game/progress";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { showAlert } from "@/src/utils/alert";
 import { makeStyles, useTheme } from "@/src/theme";
-import { TokenFlyAnimation, TokenFlyRef } from "@/src/components/TokenFlyAnimation";
 import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
 import { BlitzEnergyBar } from "@/src/components/BlitzEnergyBar";
-import { preloadRewardedAd, showRewardedAd } from "@/src/services/ads";
+import { preloadRewardedAd, REWARDED_ADS_AVAILABLE, showRewardedAd } from "@/src/services/ads";
 
 type MathsPuzzleGameProps = {
     profile: LocalProfile;
     puzzle: MathsPuzzle;
     onBack: () => void;
-    onComplete: (level: number, mistakes: number, elapsedSeconds: number, playAgain: boolean) => void;
+    onComplete: (level: number, mistakes: number, elapsedSeconds: number, hintsUsed: number, playAgain: boolean) => void;
 };
 
 export function MathsPuzzleGame({
@@ -56,7 +56,6 @@ export function MathsPuzzleGame({
     const [blitzEnergy, setBlitzEnergy] = useState(0);
     const isBlitzMode = blitzEnergy >= 100;
 
-    const tokenFlyRef = useRef<TokenFlyRef>(null);
     const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
     const scheduleTimeout = (fn: () => void, ms: number) => {
@@ -130,7 +129,7 @@ export function MathsPuzzleGame({
 
     const saveWin = (playAgain: boolean) => {
         const currentElapsed = finalElapsed > 0 ? finalElapsed : Math.max(1, puzzle.timeLimitSeconds - secondsLeft);
-        onComplete(puzzle.level, mistakes, currentElapsed, playAgain);
+        onComplete(puzzle.level, mistakes, currentElapsed, hintsUsed, playAgain);
     };
 
     const handleClaimVictory = () => saveWin(false);
@@ -198,9 +197,10 @@ export function MathsPuzzleGame({
     };
 
     const alreadyRewarded = Boolean(profile.completedMathsPuzzles?.[puzzle.level]);
-    const starsEarned = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+    const hintDisabled = secondsLeft === 0 || isWatchingAd || (hintsUsed >= 2 && !REWARDED_ADS_AVAILABLE);
+    const starsEarned = getPuzzleStars(mistakes, hintsUsed);
 
-    const handleBankPress = (bankIndex: number, value: string, event: any) => {
+    const handleBankPress = (bankIndex: number, value: string) => {
         if (!selectedCell || secondsLeft === 0 || hasWon) return;
 
         const [row, column] = selectedCell;
@@ -246,13 +246,6 @@ export function MathsPuzzleGame({
         setCombo(c => c + 1);
         if (!isBlitzMode) {
             setBlitzEnergy(e => Math.min(100, e + 25)); // 4 correct answers = blitz
-        }
-
-        // Trigger tokens
-        const tokensToAward = isBlitzMode ? 4 : 2;
-        if (tokenFlyRef.current && event?.nativeEvent) {
-            const { pageX, pageY } = event.nativeEvent;
-            tokenFlyRef.current.trigger(pageX || 200, pageY || 400, tokensToAward);
         }
 
         playSound("correct", profile.settings.sound);
@@ -310,7 +303,6 @@ export function MathsPuzzleGame({
                 onLeave={onBack}
                 onBackWhenOver={hasWon ? handleClaimVictory : secondsLeft === 0 ? onBack : undefined}
             />
-            <TokenFlyAnimation ref={tokenFlyRef} />
             <ComboDisplay combo={combo} />
             <ComboCelebration combo={combo} />
 
@@ -367,6 +359,8 @@ export function MathsPuzzleGame({
                         <Text style={styles.victoryBadgeSub}>
                             {starsEarned === 3
                                 ? "🌟 Flawless Solve! 3 Stars!"
+                                : hintsUsed > 0 && mistakes === 0
+                                ? `Solved with hints: ${starsEarned} ${starsEarned === 1 ? "star" : "stars"}. No hints earns 3!`
                                 : starsEarned === 2
                                 ? "⚡ Great Job! 2 Stars!"
                                 : "👏 Level Complete! 1 Star!"}
@@ -424,20 +418,22 @@ export function MathsPuzzleGame({
 
                         <Text style={[styles.endTitle, { color: "#EF4444" }]}>Time&apos;s Up!</Text>
                         <Text style={styles.defeatSub}>
-                            You ran out of time on Level {puzzle.level}. Don&apos;t give up! Watch a short ad for extra time or try again.
+                            You ran out of time on Level {puzzle.level}. Don&apos;t give up! {REWARDED_ADS_AVAILABLE ? "Watch a short ad for extra time or try again" : "Try again"}.
                         </Text>
 
                         <View style={styles.endActions}>
-                            <Pressable
-                                onPress={handleWatchAdToContinue}
-                                disabled={isWatchingAd}
-                                style={[styles.endPrimaryBtn, { backgroundColor: "#F59E0B" }]}
-                            >
-                                <Ionicons name="gift" size={20} color="#0F172A" />
-                                <Text style={[styles.endPrimaryBtnText, { color: "#0F172A" }]}>
-                                    {isWatchingAd ? "Loading Ad..." : "Watch Ad for +60s 🎁"}
-                                </Text>
-                            </Pressable>
+                            {REWARDED_ADS_AVAILABLE ? (
+                                <Pressable
+                                    onPress={handleWatchAdToContinue}
+                                    disabled={isWatchingAd}
+                                    style={[styles.endPrimaryBtn, { backgroundColor: "#F59E0B" }]}
+                                >
+                                    <Ionicons name="gift" size={20} color="#0F172A" />
+                                    <Text style={[styles.endPrimaryBtnText, { color: "#0F172A" }]}>
+                                        {isWatchingAd ? "Loading Ad..." : "Watch Ad for +60s 🎁"}
+                                    </Text>
+                                </Pressable>
+                            ) : null}
 
                             <Pressable
                                 onPress={handlePlayAgain}
@@ -588,9 +584,9 @@ export function MathsPuzzleGame({
                             style={[
                                 styles.hintButton, 
                                 isNight ? styles.hintButtonNight : styles.hintButtonDay,
-                                (secondsLeft === 0 || isWatchingAd) && styles.hintButtonDisabled
+                                hintDisabled && styles.hintButtonDisabled
                             ]} 
-                            disabled={secondsLeft === 0 || isWatchingAd}
+                            disabled={hintDisabled}
                         >
                             <View style={[styles.hintBulbCircle, isNight ? styles.hintBulbCircleNight : styles.hintBulbCircleDay]}>
                                 <Ionicons name={hintsUsed >= 2 ? "gift" : "bulb"} size={22} color="#FFFFFF" />
@@ -598,11 +594,13 @@ export function MathsPuzzleGame({
                             <Text style={[
                                 styles.hintText, 
                                 isNight ? styles.hintTextNight : styles.hintTextDay,
-                                (secondsLeft === 0 || isWatchingAd) && styles.hintTextDisabled
+                                hintDisabled && styles.hintTextDisabled
                             ]}>
                                 {isWatchingAd
                                     ? "Loading Ad..."
-                                    : hintsUsed >= 2
+                                    : hintsUsed >= 2 && !REWARDED_ADS_AVAILABLE
+                                        ? "No hints left"
+                                        : hintsUsed >= 2
                                         ? "Watch Ad for Hint"
                                         : "Use Free Hint"}
                             </Text>
@@ -614,7 +612,7 @@ export function MathsPuzzleGame({
                         {bank.map((val, idx) => (
                             <Pressable 
                                 key={`${idx}-${val}`} 
-                                onPress={(e) => handleBankPress(idx, val, e)} 
+                                onPress={() => handleBankPress(idx, val)} 
                                 style={[styles.bankItem, isNight ? styles.bankItemNight : styles.bankItemDay]}
                             >
                                 <Text style={[styles.bankText, isNight ? styles.bankTextNight : styles.bankTextDay]}>{val}</Text>
