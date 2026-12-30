@@ -11,8 +11,9 @@ import {
     type SudokuDifficulty,
     type SudokuTier,
 } from "@/src/game/sudoku/types";
+import { LevelGrid, type LevelGridItem } from "@/src/components/LevelGrid";
 import { makeStyles, useTheme } from "@/src/theme";
-import { ASTRONAUT_HEADER, formatSecondsToTime, getLevelImage } from "@/src/game/levelAssets";
+import { ASTRONAUT_HEADER } from "@/src/game/levelAssets";
 
 type SudokuHubProps = {
     profile: LocalProfile;
@@ -52,6 +53,27 @@ export function SudokuHub({
     const completedInCurrentTier = useMemo(() => {
         return getCompletedCount(profile, selectedDifficulty);
     }, [profile, selectedDifficulty]);
+
+    const levels = useMemo<LevelGridItem[]>(
+        () =>
+            Array.from({ length: currentTier.gameCount }, (_, index) => {
+                const level = index + 1;
+                const id = `sudoku-${currentTier.difficulty}-${level}`;
+                const unlocked = level === 1 || isSudokuUnlocked(profile, id);
+                const stars = profile.sudokuStars?.[id] || 0;
+                const bestTime = profile.sudokuBestTime?.[id] || 0;
+                return {
+                    level,
+                    unlocked,
+                    stars,
+                    bestTime,
+                    completed: isSudokuCompleted(profile, id) || stars > 0 || bestTime > 0,
+                    canPlay: unlocked || profile.tokens >= currentTier.unlockCost,
+                    unlockCost: currentTier.unlockCost,
+                };
+            }),
+        [currentTier, profile],
+    );
 
     return (
         <View
@@ -177,107 +199,11 @@ export function SudokuHub({
             </View>
 
             {/* 4-Column Levels Grid */}
-            <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.scrollContent}
-            >
-                <View style={styles.levelsGrid}>
-                    {Array.from({ length: currentTier.gameCount }).map((_, i) => {
-                        const level = i + 1;
-                        const id = `sudoku-${selectedDifficulty}-${level}`;
-                        const unlocked = level === 1 || isSudokuUnlocked(profile, id);
-                        const earnedStars = profile.sudokuStars?.[id] || 0;
-                        const bestTime = profile.sudokuBestTime?.[id];
-                        const completed = isSudokuCompleted(profile, id) || Boolean(profile.completedSudoku?.[id]) || earnedStars > 0 || (typeof bestTime === "number" && bestTime > 0);
-                        const canUnlock = profile.tokens >= currentTier.unlockCost;
-                        const canPlay = unlocked || canUnlock;
-
-                        // Determine if current level is the latest playable active level
-                        const isActiveLevel = unlocked && !completed;
-
-                        return (
-                            <Pressable
-                                key={level}
-                                disabled={!canPlay}
-                                onPress={() => onPlay(selectedDifficulty, level)}
-                                style={[
-                                    styles.levelCard,
-                                    isActiveLevel && styles.levelCardActiveGlow,
-                                    completed && styles.levelCardCompleted,
-                                    !unlocked && styles.levelCardLocked,
-                                    !canPlay && { opacity: 0.45 },
-                                ]}
-                            >
-                                {/* Top: Image & Badge */}
-                                <View style={styles.cardImageContainer}>
-                                    <ExpoImage
-                                        source={getLevelImage(level)}
-                                        style={styles.cardImage}
-                                        contentFit="cover"
-                                    />
-                                    {/* Level Number Pill */}
-                                    <View style={styles.levelBadge}>
-                                        <Text style={styles.levelBadgeText}>{level}</Text>
-                                    </View>
-                                </View>
-
-                                {/* Bottom Info Base */}
-                                <View style={styles.cardBottom}>
-                                    {/* 3 Stars */}
-                                    <View style={styles.starsRow}>
-                                        {Array.from({ length: 3 }).map((_, sIdx) => (
-                                            <Ionicons
-                                                key={sIdx}
-                                                name={sIdx < earnedStars ? "star" : "star"}
-                                                size={10}
-                                                color={sIdx < earnedStars ? "#FBBF24" : "rgba(255,255,255,0.18)"}
-                                            />
-                                        ))}
-                                    </View>
-
-                                    {/* Best time (if completed / recorded) */}
-                                    {typeof bestTime === "number" && bestTime > 0 ? (
-                                        <View style={styles.bestTimePill}>
-                                            <Text style={styles.bestTimeText}>
-                                                ⏱ {formatSecondsToTime(bestTime)}
-                                            </Text>
-                                        </View>
-                                    ) : null}
-
-                                    {/* Action row */}
-                                    {unlocked ? (
-                                        <View style={[styles.playPill, completed && styles.playPillCompleted]}>
-                                            <Ionicons
-                                                name={completed ? "play" : "play"}
-                                                size={9}
-                                                color={completed ? "#94A3B8" : "#0F172A"}
-                                            />
-                                            <Text
-                                                style={[
-                                                    styles.playPillText,
-                                                    completed && styles.playPillTextCompleted,
-                                                ]}
-                                            >
-                                                Play
-                                            </Text>
-                                        </View>
-                                    ) : (
-                                        <View style={styles.lockedRow}>
-                                            <Ionicons name="lock-closed" size={10} color="#94A3B8" />
-                                            <View style={styles.lockedToken}>
-                                                <Ionicons name="diamond" size={9} color="#FBBF24" />
-                                                <Text style={styles.lockedCostText}>
-                                                    {currentTier.unlockCost}
-                                                </Text>
-                                            </View>
-                                        </View>
-                                    )}
-                                </View>
-                            </Pressable>
-                        );
-                    })}
-                </View>
-            </ScrollView>
+            <LevelGrid
+                items={levels}
+                timePlacement="footer"
+                onPressLevel={(item) => onPlay(selectedDifficulty, item.level)}
+            />
         </View>
     );
 }
@@ -519,138 +445,6 @@ const useStyles = makeStyles((colors) => ({
     },
     navTabLabelActive: {
         color: "#0F172A",
-        fontWeight: "900",
-    },
-
-    // Grid
-    scrollContent: {
-        paddingHorizontal: 12,
-        paddingBottom: 95,
-    },
-    levelsGrid: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        justifyContent: "space-between",
-        gap: 8,
-    },
-    levelCard: {
-        width: "23%",
-        borderRadius: 14,
-        backgroundColor: "rgba(15, 23, 42, 0.9)",
-        borderWidth: 1.5,
-        borderColor: "rgba(255, 255, 255, 0.1)",
-        overflow: "hidden",
-        marginBottom: 8,
-    },
-    levelCardActiveGlow: {
-        borderColor: "#FBBF24",
-        borderWidth: 2,
-        shadowColor: "#F59E0B",
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.5,
-        shadowRadius: 8,
-        elevation: 6,
-    },
-    levelCardCompleted: {
-        borderColor: "rgba(52, 211, 153, 0.4)",
-    },
-    levelCardLocked: {
-        borderColor: "rgba(255, 255, 255, 0.06)",
-        backgroundColor: "rgba(10, 15, 29, 0.85)",
-    },
-    cardImageContainer: {
-        width: "100%",
-        aspectRatio: 1.15,
-        position: "relative",
-        backgroundColor: "#0B1120",
-    },
-    cardImage: {
-        width: "100%",
-        height: "100%",
-    },
-    levelBadge: {
-        position: "absolute",
-        top: 4,
-        left: 4,
-        width: 20,
-        height: 20,
-        borderRadius: 10,
-        backgroundColor: "rgba(15, 23, 42, 0.85)",
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.2)",
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    levelBadgeText: {
-        color: "#FFFFFF",
-        fontSize: 10,
-        fontWeight: "900",
-    },
-    cardBottom: {
-        paddingVertical: 5,
-        paddingHorizontal: 2,
-        alignItems: "center",
-        gap: 3,
-        backgroundColor: "rgba(11, 17, 32, 0.95)",
-    },
-    starsRow: {
-        flexDirection: "row",
-        gap: 2,
-    },
-    bestTimePill: {
-        backgroundColor: "rgba(56, 189, 248, 0.16)",
-        borderRadius: 4,
-        paddingHorizontal: 4,
-        paddingVertical: 1,
-        borderWidth: 0.5,
-        borderColor: "rgba(56, 189, 248, 0.4)",
-        marginTop: 1,
-    },
-    bestTimeText: {
-        color: "#38BDF8",
-        fontSize: 8.5,
-        fontWeight: "900",
-        textAlign: "center",
-    },
-    playPill: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 2,
-        backgroundColor: "#FBBF24",
-        paddingHorizontal: 7,
-        paddingVertical: 2,
-        borderRadius: 99,
-        marginTop: 1,
-    },
-    playPillCompleted: {
-        backgroundColor: "rgba(30, 41, 59, 0.9)",
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.12)",
-    },
-    playPillText: {
-        color: "#0F172A",
-        fontSize: 9.5,
-        fontWeight: "900",
-    },
-    playPillTextCompleted: {
-        color: "#94A3B8",
-        fontSize: 9.5,
-        fontWeight: "800",
-    },
-    lockedRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 3,
-        marginTop: 1,
-    },
-    lockedToken: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 2,
-    },
-    lockedCostText: {
-        color: "#FBBF24",
-        fontSize: 9.5,
         fontWeight: "900",
     },
 }));

@@ -18,6 +18,7 @@ import { makeStyles, useTheme } from "@/src/theme";
 import { AdBanner } from "@/src/components/AdBanner";
 import { ProactiveCoachCard } from "@/src/components/ProactiveCoachCard";
 import { localDateString } from "@/src/utils/dates";
+import { getPlayerId } from "@/src/game/playerId";
 import { aiCoachApi } from "@/src/api/aiCoach";
 
 type HomeProps = {
@@ -235,6 +236,7 @@ export function Home({
   // Streak flame pulse animation
   const flameScale = useSharedValue(1);
   useEffect(() => {
+    if (!isActive) return;
     flameScale.value = withRepeat(
       withSequence(
         withTiming(1.18, { duration: 900, easing: Easing.inOut(Easing.quad) }),
@@ -243,7 +245,11 @@ export function Home({
       -1,
       true
     );
-  }, []);
+    return () => {
+      cancelAnimation(flameScale);
+      flameScale.value = 1;
+    };
+  }, [isActive, flameScale]);
 
   const flameAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: flameScale.value }],
@@ -252,6 +258,7 @@ export function Home({
   // Hero 60 SEC timer pulse animation
   const timerScale = useSharedValue(1);
   useEffect(() => {
+    if (!isActive) return;
     timerScale.value = withRepeat(
       withSequence(
         withTiming(1.08, { duration: 1100, easing: Easing.inOut(Easing.sin) }),
@@ -260,7 +267,11 @@ export function Home({
       -1,
       true
     );
-  }, []);
+    return () => {
+      cancelAnimation(timerScale);
+      timerScale.value = 1;
+    };
+  }, [isActive, timerScale]);
 
   const timerAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: timerScale.value }],
@@ -283,8 +294,7 @@ export function Home({
 
   useEffect(() => {
     // Check for proactive coaching recommendations
-    const playerId = profile.playerName || "player_local";
-    aiCoachApi.getProactiveInsight(playerId).then((ins) => {
+    aiCoachApi.getProactiveInsight(getPlayerId()).then((ins) => {
       if (ins?.has_insight) setCoachInsight(ins);
     }).catch(() => {});
   }, [profile.playerName]);

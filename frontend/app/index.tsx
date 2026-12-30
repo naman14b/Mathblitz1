@@ -26,8 +26,9 @@ import { ThemeStore } from "@/src/screens/ThemeStore";
 import { Leaderboards } from "@/src/screens/Leaderboards";
 import { ChallengeTier } from "@/src/api/types";
 import { leaderboardApi } from "@/src/api/admin";
+import { getPlayerId } from "@/src/game/playerId";
 import { loadProfile, resetProfile, saveProfile } from "@/src/game/storage";
-import { loadJourneyState, submitSpeedGateResult } from "@/src/game/journey/storage";
+import { loadJourneyState, submitSpeedGateResult, syncPendingJourneySubmissions } from "@/src/game/journey/storage";
 import { checkAchievements, applyAchievements } from "@/src/game/achievements";
 import { MathBossScreen } from "@/src/screens/MathBoss";
 import { AICoachScreen } from "@/src/screens/AICoachScreen";
@@ -39,6 +40,7 @@ import { ThemeContext, getThemeColors, isNightTime, makeStyles, useTheme } from 
 import { SurrealBackground } from "@/src/components/SurrealBackground";
 import { initAdMob, updateAdMobAudienceForAge } from "@/src/services/adMobService";
 import { preloadSounds } from "@/src/game/sounds";
+import { HubTab } from "@/src/components/HubTab";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { localDateString, yesterdayDateString } from "@/src/utils/dates";
 import { useBackHandler } from "@/src/utils/useBackHandler";
@@ -344,6 +346,7 @@ export default function Index() {
     let splashTimer: ReturnType<typeof setTimeout> | null = null;
     loadProfile().then((saved) => {
       if (!active) return;
+      syncPendingJourneySubmissions().catch(() => { });
       setProfile({
         ...DEFAULT_PROFILE,
         ...saved,
@@ -433,7 +436,7 @@ export default function Index() {
     let next = { ...profile, personalBest: best, totalXp: profile.totalXp + gameResult.xp, tokens: profile.tokens + tokenGain, speedClaims };
     let speedGate: GameResult["speedGate"];
     if (speedGateLevel !== null) {
-      const gate = await submitSpeedGateResult(profile.playerName || "player_local", speedGateLevel, gameResult);
+      const gate = await submitSpeedGateResult(getPlayerId(), speedGateLevel, gameResult);
       speedGate = { levelId: speedGateLevel, cleared: gate.cleared, correctNeeded: gate.correctNeeded };
       next = { ...next, totalXp: next.totalXp + gate.xpDelta, tokens: next.tokens + gate.tokensDelta };
     }
@@ -785,7 +788,7 @@ function AppShell({
   const renderHubTabs = () => (
     <View style={[{ flex: 1 }, !isHubScreen && { display: "none" }]}>
       {visitedTabs["home"] && (
-        <View style={[{ flex: 1 }, screen !== "home" && { display: "none" }]}>
+        <HubTab isActive={screen === "home"}>
           <Home
             profile={profile}
             isActive={screen === "home"}
@@ -806,11 +809,11 @@ function AppShell({
               setScreen("ai-coach");
             }}
           />
-        </View>
+        </HubTab>
       )}
 
       {visitedTabs["journey-map"] && (
-        <View style={[{ flex: 1 }, screen !== "journey-map" && { display: "none" }]}>
+        <HubTab isActive={screen === "journey-map"}>
           <JourneyMapScreen
             profile={profile}
             isActive={screen === "journey-map"}
@@ -822,11 +825,11 @@ function AppShell({
             onDailyChallenge={openDailyChallenge}
             onBackHome={() => setScreen("home")}
           />
-        </View>
+        </HubTab>
       )}
 
       {visitedTabs["sudoku-hub"] && (
-        <View style={[{ flex: 1 }, screen !== "sudoku-hub" && { display: "none" }]}>
+        <HubTab isActive={screen === "sudoku-hub"}>
           <SudokuHub
             profile={profile}
             onBack={() => setScreen("home")}
@@ -871,11 +874,11 @@ function AppShell({
               });
             }}
           />
-        </View>
+        </HubTab>
       )}
 
       {visitedTabs["puzzles-hub"] && (
-        <View style={[{ flex: 1 }, screen !== "puzzles-hub" && { display: "none" }]}>
+        <HubTab isActive={screen === "puzzles-hub"}>
           <MathsPuzzlesHub
             profile={profile}
             onBack={() => setScreen("home")}
@@ -912,24 +915,25 @@ function AppShell({
               });
             }}
           />
-        </View>
+        </HubTab>
       )}
 
       {visitedTabs["achievements"] && (
-        <View style={[{ flex: 1 }, screen !== "achievements" && { display: "none" }]}>
+        <HubTab isActive={screen === "achievements"}>
           <Achievements
             profile={profile}
+            isActive={screen === "achievements"}
             onBack={() => setScreen("home")}
             onEquipAchievementBadge={equipAchievementBadge}
             onEquipPremiumBadge={equipPremiumBadge}
             onToggleEquipBadge={toggleEquipBadge}
             onPurchasePremiumBadge={purchasePremiumBadge}
           />
-        </View>
+        </HubTab>
       )}
 
       {visitedTabs["ai-coach"] && (
-        <View style={[{ flex: 1 }, screen !== "ai-coach" && { display: "none" }]}>
+        <HubTab isActive={screen === "ai-coach"}>
           <AICoachScreen
             profile={profile}
             initialConceptId={selectedCoachConcept}
@@ -939,13 +943,13 @@ function AppShell({
               setScreen("home");
             }}
           />
-        </View>
+        </HubTab>
       )}
 
       {visitedTabs["leaderboards"] && (
-        <View style={[{ flex: 1 }, screen !== "leaderboards" && { display: "none" }]}>
+        <HubTab isActive={screen === "leaderboards"}>
           <Leaderboards profile={profile} onBack={() => setScreen("home")} />
-        </View>
+        </HubTab>
       )}
     </View>
   );

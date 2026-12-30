@@ -741,7 +741,6 @@ async def record_attempts(
     if incoming_ids:
         ex_res = await session.execute(
             select(QuestionAttemptModel.attempt_id).where(
-                QuestionAttemptModel.player_id == payload.player_id,
                 QuestionAttemptModel.attempt_id.in_(incoming_ids),
             )
         )
@@ -750,8 +749,10 @@ async def record_attempts(
     # Deterministically classify errors and insert new records
     db_records = []
     for att in payload.attempts:
-        if att.attempt_id and att.attempt_id in existing_ids_set:
-            continue
+        if att.attempt_id:
+            if att.attempt_id in existing_ids_set:
+                continue
+            existing_ids_set.add(att.attempt_id)
 
         err_cat, err_hyp, _ = classify_error(
             prompt=att.prompt,
@@ -1020,7 +1021,8 @@ async def start_coach_session(
         "next_action": "show_step_1",
     }
 
-    final_state = coaching_workflow.invoke(initial_state)
+    # The workflow waits on the AI model, so run it off the event loop to keep serving others
+    final_state = await asyncio.to_thread(coaching_workflow.invoke, initial_state)
     session_id = f"cs_{secrets.token_hex(8)}"
 
     lesson_data = {
