@@ -28,6 +28,7 @@ import {
   LearningProfile,
   LocalProfile,
 } from "../game/types";
+import { getPlayerId } from "@/src/game/playerId";
 import { makeStyles, useTheme } from "../theme";
 import { showAlert } from "../utils/alert";
 import { useBackHandler } from "../utils/useBackHandler";
@@ -92,7 +93,7 @@ export function AICoachScreen({
     const fetchProfileAndStart = async () => {
       // Later visits refresh in the background
       if (!hasLoadedRef.current || initialConceptId) setLoading(true);
-      const playerId = profile.playerName || "player_local";
+      const playerId = getPlayerId();
       const prof = await aiCoachApi.getProfile(playerId);
       if (isMounted) {
         setLearningProfile(prof);
@@ -128,7 +129,7 @@ export function AICoachScreen({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     setLoading(true);
     try {
-      const playerId = profile.playerName || "player_local";
+      const playerId = getPlayerId();
       const session = await aiCoachApi.startSession(
         playerId,
         conceptId,
@@ -155,12 +156,14 @@ export function AICoachScreen({
     setIsSubmitting(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
 
-    const playerId = profile.playerName || "player_local";
+    const playerId = getPlayerId();
     const result = await aiCoachApi.submitPractice(
       activeSession.session_id,
       playerId,
       selectedPracticeIndex,
-      selectedAnswer
+      selectedAnswer,
+      activeSession.verified_practice[selectedPracticeIndex],
+      activeSession.mastery_before
     );
 
     setFeedbackData(result);
@@ -190,7 +193,7 @@ export function AICoachScreen({
             onPress: () => {
               setActiveSession(null);
               // Refresh profile
-              aiCoachApi.getProfile(profile.playerName || "player_local").then(setLearningProfile);
+              aiCoachApi.getProfile(getPlayerId()).then(setLearningProfile);
             },
           },
         ]
@@ -203,7 +206,7 @@ export function AICoachScreen({
     setIsAskingQA(true);
     const currentQ = activeSession.verified_practice[selectedPracticeIndex];
     const res = await aiCoachApi.contextualQuery(
-      profile.playerName || "player_local",
+      getPlayerId(),
       currentQ.prompt,
       currentQ.correct_answer,
       selectedAnswer || "none",
@@ -724,7 +727,7 @@ export function AICoachScreen({
       {/* Internal AI Coach Debug Modal */}
       <CoachDebugModal
         visible={showDebugModal}
-        playerId={profile.playerName || "player_local"}
+        playerId={getPlayerId()}
         onClose={() => setShowDebugModal(false)}
       />
     </View>

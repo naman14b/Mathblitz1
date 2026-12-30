@@ -23,6 +23,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { JourneyLevelDef, JourneyQuestion, LevelResultData, JourneyAnswerRecord } from "../game/journey/types";
+import { getPlayerId } from "@/src/game/playerId";
 import { getLevelDef, getWorldForLevel } from "../game/journey/worlds";
 import { JourneyQuestionEngine } from "../game/journey/questionEngine";
 import { submitLocalLevelResult } from "../game/journey/storage";
@@ -167,7 +168,7 @@ export function JourneyPlayScreen({
       const resolvedTime = typeof finalTime === "number" ? finalTime : timeTakenRef.current;
 
       try {
-        const playerId = profile.playerName || "player_local";
+        const playerId = getPlayerId();
         const { resultData: res, xpDelta, tokensDelta } = await submitLocalLevelResult(playerId, {
           levelId,
           score: resolvedScore,

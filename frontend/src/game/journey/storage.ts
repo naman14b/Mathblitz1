@@ -5,6 +5,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { PlayerJourneyState, LevelResultData, StarRating, WorldId } from "./types";
 import { getWorldForLevel, getLevelDef } from "./worlds";
+import { BACKEND_URL } from "@/src/api/backend";
+import { getPlayerId, isDevicePlayerId } from "@/src/game/playerId";
 import { localDateString, yesterdayDateString } from "@/src/utils/dates";
 
 const JOURNEY_STATE_STORAGE_KEY = "mathblitz_journey_state_v1";
@@ -323,6 +325,7 @@ export async function submitLocalLevelResult(
       completedAt: new Date().toISOString(),
     };
     await queueJourneySubmission(payload);
+    syncPendingJourneySubmissions().catch(() => {});
 
     const resultData: LevelResultData = {
       levelId: result.levelId,
@@ -370,13 +373,25 @@ export async function submitLocalLevelResult(
   }
 }
 
+// Adding and clearing both rewrite the whole queue, so they take turns
+let queueWork: Promise<boolean> = Promise.resolve(true);
+function updateSyncQueue(
+  change: (list: LevelSubmissionPayload[]) => LevelSubmissionPayload[]
+): Promise<boolean> {
+  queueWork = queueWork.then(async () => {
+    try {
+      const raw = await AsyncStorage.getItem(JOURNEY_SYNC_QUEUE_KEY);
+      await AsyncStorage.setItem(JOURNEY_SYNC_QUEUE_KEY, JSON.stringify(change(raw ? JSON.parse(raw) : [])));
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  return queueWork;
+}
+
 export async function queueJourneySubmission(payload: LevelSubmissionPayload): Promise<void> {
-  try {
-    const raw = await AsyncStorage.getItem(JOURNEY_SYNC_QUEUE_KEY);
-    const list: LevelSubmissionPayload[] = raw ? JSON.parse(raw) : [];
-    list.push(payload);
-    await AsyncStorage.setItem(JOURNEY_SYNC_QUEUE_KEY, JSON.stringify(list));
-  } catch {}
+  await updateSyncQueue((list) => [...list, payload]);
 }
 
 export async function getPendingJourneySubmissions(): Promise<LevelSubmissionPayload[]> {
@@ -388,34 +403,43 @@ export async function getPendingJourneySubmissions(): Promise<LevelSubmissionPay
   }
 }
 
-export async function clearSyncedJourneySubmissions(submissionIds: string[]): Promise<void> {
-  try {
-    const raw = await AsyncStorage.getItem(JOURNEY_SYNC_QUEUE_KEY);
-    if (!raw) return;
-    const list: LevelSubmissionPayload[] = JSON.parse(raw);
-    const remaining = list.filter((s) => !submissionIds.includes(s.submissionId));
-    await AsyncStorage.setItem(JOURNEY_SYNC_QUEUE_KEY, JSON.stringify(remaining));
-  } catch {}
+/** Returns whether the queue was updated, so that a failed write can't cause endless resending. */
+export async function clearSyncedJourneySubmissions(submissionIds: string[]): Promise<boolean> {
+  return updateSyncQueue((list) => list.filter((s) => !submissionIds.includes(s.submissionId)));
 }
 
-export async function syncPendingJourneySubmissions(backendUrl?: string): Promise<number> {
-  const url = backendUrl || process.env.EXPO_PUBLIC_BACKEND_URL;
-  if (!url) return 0;
-  const pending = await getPendingJourneySubmissions();
-  if (!pending.length) return 0;
+let activeSync: Promise<number> | null = null;
 
-  const successfulIds: string[] = [];
-  for (const item of pending) {
+/** Sends queued level results to the server. Results that can't be sent stay queued. */
+export function syncPendingJourneySubmissions(): Promise<number> {
+  if (!BACKEND_URL) return Promise.resolve(0);
+  if (!activeSync) {
+    activeSync = sendPendingSubmissions().finally(() => {
+      activeSync = null;
+    });
+  }
+  return activeSync;
+}
+
+async function sendPendingSubmissions(): Promise<number> {
+  let sent = 0;
+  // Results are sent in order, because each one can unlock the next level on the server.
+  // Reading the queue again each time picks up levels finished in the meantime.
+  for (;;) {
+    const [item] = await getPendingJourneySubmissions();
+    if (!item) return sent;
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(`${url}/api/journey/submit-level`, {
+      const res = await fetch(`${BACKEND_URL}/api/journey/submit-level`, {
         method: "POST",
         signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           submission_id: item.submissionId,
-          player_id: item.playerId,
+          // Older versions queued results under the player's name
+          player_id: isDevicePlayerId(item.playerId) ? item.playerId : getPlayerId(),
           level_id: item.levelId,
           world_id: item.worldId,
           score: item.score,
@@ -426,19 +450,15 @@ export async function syncPendingJourneySubmissions(backendUrl?: string): Promis
           accuracy: item.accuracy,
         }),
       });
-      if (res.ok) {
-        successfulIds.push(item.submissionId);
-      }
+      // 422 means the server will never accept this result, so don't let it block the rest
+      if (!res.ok && res.status !== 422) return sent;
+      if (res.ok) sent += 1;
     } catch {
-      // Network failure or timeout - keep in queue for next sync opportunity
-      break;
+      return sent; // Offline or timed out: try again at the next level or app start
     } finally {
       clearTimeout(timeout);
     }
-  }
-  if (successfulIds.length > 0) {
-    await clearSyncedJourneySubmissions(successfulIds);
-  }
-  return successfulIds.length;
-}
 
+    if (!(await clearSyncedJourneySubmissions([item.submissionId]))) return sent;
+  }
+}

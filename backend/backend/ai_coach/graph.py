@@ -36,6 +36,7 @@ def get_llm(temperature: float = 0.3, max_tokens: int = 450) -> Optional[ChatOpe
             temperature=temperature,
             max_tokens=max_tokens,
             request_timeout=5,
+            max_retries=0,  # The app gives up after 8 seconds, and there is a built-in lesson to fall back on
             default_headers={
                 "HTTP-Referer": "https://funganit.app",
                 "X-Title": "FunGanit AI Coach",

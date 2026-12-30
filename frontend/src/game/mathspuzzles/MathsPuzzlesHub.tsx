@@ -1,12 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { useMemo } from "react";
+import { Pressable, Text, View } from "react-native";
 import { Image as ExpoImage } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MATHS_CATALOGUE } from "./catalogue";
 import type { LocalProfile } from "@/src/game/types";
 import { isMathsPuzzleUnlocked, isMathsPuzzleCompleted } from "@/src/game/storage";
+import { LevelGrid, type LevelGridItem } from "@/src/components/LevelGrid";
 import { makeStyles, useTheme } from "@/src/theme";
-import { ASTRONAUT_HEADER, formatSecondsToTime, getLevelImage } from "@/src/game/levelAssets";
+import { ASTRONAUT_HEADER } from "@/src/game/levelAssets";
 
 type MathsPuzzlesHubProps = {
     profile: LocalProfile;
@@ -25,6 +27,26 @@ export function MathsPuzzlesHub({
 
     const gameCount = MATHS_CATALOGUE.length;
     const completedCount = MATHS_CATALOGUE.filter((p) => isMathsPuzzleCompleted(profile, p.level)).length;
+
+    const levels = useMemo<LevelGridItem[]>(
+        () =>
+            MATHS_CATALOGUE.map(({ level }) => {
+                const unlockCost = 20 + (level - 1) * 5;
+                const unlocked = level === 1 || isMathsPuzzleUnlocked(profile, level);
+                const stars = Number(profile.mathsPuzzleStars?.[level]) || 0;
+                const bestTime = Number(profile.mathsPuzzleBestTime?.[level]) || 0;
+                return {
+                    level,
+                    unlocked,
+                    stars,
+                    bestTime,
+                    completed: isMathsPuzzleCompleted(profile, level) || stars > 0 || bestTime > 0,
+                    canPlay: unlocked || profile.tokens >= unlockCost,
+                    unlockCost,
+                };
+            }),
+        [profile],
+    );
 
     return (
         <View
@@ -111,107 +133,11 @@ export function MathsPuzzlesHub({
             </View>
 
             {/* 4-Column Levels Grid */}
-            <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.scrollContent}
-            >
-                <View style={styles.levelsGrid}>
-                    {MATHS_CATALOGUE.map((puzzle) => {
-                        const level = puzzle.level;
-                        const unlockCost = 20 + (level - 1) * 5;
-                        const unlocked = level === 1 || isMathsPuzzleUnlocked(profile, level) || Boolean((profile.unlockedMathsPuzzles as any)?.[String(level)]);
-                        const earnedStars = Number(profile.mathsPuzzleStars?.[level] ?? (profile.mathsPuzzleStars as any)?.[String(level)] ?? 0);
-                        const rawTime = profile.mathsPuzzleBestTime?.[level] ?? (profile.mathsPuzzleBestTime as any)?.[String(level)];
-                        const bestTime = typeof rawTime === "number" ? rawTime : (rawTime ? Number(rawTime) : 0);
-                        const completed = isMathsPuzzleCompleted(profile, level) || Boolean((profile.completedMathsPuzzles as any)?.[String(level)]) || Boolean(profile.completedMathsPuzzles?.[level]) || earnedStars > 0 || (typeof bestTime === "number" && bestTime > 0);
-                        const canUnlock = profile.tokens >= unlockCost;
-                        const canPlay = unlocked || canUnlock;
-
-                        const isActiveLevel = unlocked && !completed;
-
-                        return (
-                            <Pressable
-                                key={level}
-                                disabled={!canPlay}
-                                onPress={() => onPlay(level, unlockCost)}
-                                style={[
-                                    styles.levelCard,
-                                    isActiveLevel && styles.levelCardActiveGlow,
-                                    completed && styles.levelCardCompleted,
-                                    !unlocked && styles.levelCardLocked,
-                                    !canPlay && { opacity: 0.45 },
-                                ]}
-                            >
-                                {/* Top: Image & Badge */}
-                                <View style={styles.cardImageContainer}>
-                                    <ExpoImage
-                                        source={getLevelImage(level)}
-                                        style={styles.cardImage}
-                                        contentFit="cover"
-                                    />
-                                    {/* Level Number Pill */}
-                                    <View style={styles.levelBadge}>
-                                        <Text style={styles.levelBadgeText}>{level}</Text>
-                                    </View>
-
-                                    {/* Prominent Best Time Badge on Level Image */}
-                                    {typeof bestTime === "number" && bestTime > 0 ? (
-                                        <View style={styles.imageTimeBadge}>
-                                            <Text style={styles.imageTimeText}>
-                                                ⏱ {formatSecondsToTime(bestTime)}
-                                            </Text>
-                                        </View>
-                                    ) : null}
-                                </View>
-
-                                {/* Bottom Info Base */}
-                                <View style={styles.cardBottom}>
-                                    {/* 3 Stars */}
-                                    <View style={styles.starsRow}>
-                                        {Array.from({ length: 3 }).map((_, sIdx) => (
-                                            <Ionicons
-                                                key={sIdx}
-                                                name="star"
-                                                size={10}
-                                                color={sIdx < earnedStars ? "#FBBF24" : "rgba(255,255,255,0.18)"}
-                                            />
-                                        ))}
-                                    </View>
-
-                                    {/* Action row */}
-                                    {unlocked ? (
-                                        <View style={[styles.playPill, completed && styles.playPillCompleted]}>
-                                            <Ionicons
-                                                name="play"
-                                                size={9}
-                                                color={completed ? "#94A3B8" : "#0F172A"}
-                                            />
-                                            <Text
-                                                style={[
-                                                    styles.playPillText,
-                                                    completed && styles.playPillTextCompleted,
-                                                ]}
-                                            >
-                                                Play
-                                            </Text>
-                                        </View>
-                                    ) : (
-                                        <View style={styles.lockedRow}>
-                                            <Ionicons name="lock-closed" size={10} color="#94A3B8" />
-                                            <View style={styles.lockedToken}>
-                                                <Ionicons name="diamond" size={9} color="#FBBF24" />
-                                                <Text style={styles.lockedCostText}>
-                                                    {unlockCost}
-                                                </Text>
-                                            </View>
-                                        </View>
-                                    )}
-                                </View>
-                            </Pressable>
-                        );
-                    })}
-                </View>
-            </ScrollView>
+            <LevelGrid
+                items={levels}
+                timePlacement="image"
+                onPressLevel={(item) => onPlay(item.level, item.unlockCost)}
+            />
         </View>
     );
 }
@@ -392,153 +318,5 @@ const useStyles = makeStyles((colors) => ({
     },
     trophyIcon: {
         fontSize: 18,
-    },
-
-    // Grid
-    scrollContent: {
-        paddingHorizontal: 12,
-        paddingBottom: 95,
-    },
-    levelsGrid: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        justifyContent: "space-between",
-        gap: 8,
-    },
-    levelCard: {
-        width: "23%",
-        borderRadius: 14,
-        backgroundColor: "rgba(15, 23, 42, 0.9)",
-        borderWidth: 1.5,
-        borderColor: "rgba(255, 255, 255, 0.1)",
-        overflow: "hidden",
-        marginBottom: 8,
-    },
-    levelCardActiveGlow: {
-        borderColor: "#FBBF24",
-        borderWidth: 2,
-        shadowColor: "#F59E0B",
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.5,
-        shadowRadius: 8,
-        elevation: 6,
-    },
-    levelCardCompleted: {
-        borderColor: "rgba(52, 211, 153, 0.4)",
-    },
-    levelCardLocked: {
-        borderColor: "rgba(255, 255, 255, 0.06)",
-        backgroundColor: "rgba(10, 15, 29, 0.85)",
-    },
-    cardImageContainer: {
-        width: "100%",
-        aspectRatio: 1.15,
-        position: "relative",
-        backgroundColor: "#0B1120",
-    },
-    cardImage: {
-        width: "100%",
-        height: "100%",
-    },
-    levelBadge: {
-        position: "absolute",
-        top: 4,
-        left: 4,
-        width: 20,
-        height: 20,
-        borderRadius: 10,
-        backgroundColor: "rgba(15, 23, 42, 0.85)",
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.2)",
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    levelBadgeText: {
-        color: "#FFFFFF",
-        fontSize: 10,
-        fontWeight: "900",
-    },
-    imageTimeBadge: {
-        position: "absolute",
-        bottom: 3,
-        right: 3,
-        backgroundColor: "rgba(15, 23, 42, 0.92)",
-        borderColor: "rgba(56, 189, 248, 0.6)",
-        borderWidth: 1,
-        borderRadius: 6,
-        paddingHorizontal: 3.5,
-        paddingVertical: 1,
-    },
-    imageTimeText: {
-        color: "#38BDF8",
-        fontSize: 8.5,
-        fontWeight: "900",
-    },
-    cardBottom: {
-        paddingVertical: 5,
-        paddingHorizontal: 2,
-        alignItems: "center",
-        gap: 3,
-        backgroundColor: "rgba(11, 17, 32, 0.95)",
-    },
-    starsRow: {
-        flexDirection: "row",
-        gap: 2,
-    },
-    bestTimePill: {
-        backgroundColor: "rgba(56, 189, 248, 0.16)",
-        borderRadius: 4,
-        paddingHorizontal: 4,
-        paddingVertical: 1,
-        borderWidth: 0.5,
-        borderColor: "rgba(56, 189, 248, 0.4)",
-        marginTop: 1,
-    },
-    bestTimeText: {
-        color: "#38BDF8",
-        fontSize: 8.5,
-        fontWeight: "900",
-        textAlign: "center",
-    },
-    playPill: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 2,
-        backgroundColor: "#FBBF24",
-        paddingHorizontal: 7,
-        paddingVertical: 2,
-        borderRadius: 99,
-        marginTop: 1,
-    },
-    playPillCompleted: {
-        backgroundColor: "rgba(30, 41, 59, 0.9)",
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.12)",
-    },
-    playPillText: {
-        color: "#0F172A",
-        fontSize: 9.5,
-        fontWeight: "900",
-    },
-    playPillTextCompleted: {
-        color: "#94A3B8",
-        fontSize: 9.5,
-        fontWeight: "800",
-    },
-    lockedRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 3,
-        marginTop: 1,
-    },
-    lockedToken: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 2,
-    },
-    lockedCostText: {
-        color: "#FBBF24",
-        fontSize: 9.5,
-        fontWeight: "900",
     },
 }));

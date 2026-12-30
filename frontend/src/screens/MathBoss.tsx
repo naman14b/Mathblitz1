@@ -419,7 +419,7 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
           {/* Question Card */}
           <View style={styles.questionCard}>
             <Text style={styles.questionPrompt}>
-              {currentQuestion?.prompt ?? "Loading..."} = ?
+              {currentQuestion ? `${currentQuestion.prompt.replace(/\s*=\s*\?\s*$/, "")} = ?` : "Loading..."}
             </Text>
           </View>
 

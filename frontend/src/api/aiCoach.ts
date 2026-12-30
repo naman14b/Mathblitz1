@@ -1,18 +1,16 @@
 /**
  * FunGanit AI Coach API Client
  */
-import Constants from "expo-constants";
 import {
   CoachingInsight,
   CoachingSessionData,
   LearningProfile,
   QuestionAttempt,
 } from "../game/types";
+import { BACKEND_URL } from "./backend";
 import { clearSyncedAttempts, getPendingSyncAttempts, loadCachedInsight, saveCachedInsight } from "../game/storage";
 
-const backendUrl =
-  Constants.expoConfig?.extra?.backendUrl ?? process.env.EXPO_PUBLIC_BACKEND_URL;
-const API_ROOT = backendUrl ? `${backendUrl.replace(/\/$/, "")}/api` : "";
+const API_ROOT = BACKEND_URL ? `${BACKEND_URL}/api` : "";
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!API_ROOT) {
@@ -155,6 +153,14 @@ function createOfflineFallbackLesson(conceptId?: string): CoachingSessionData {
   };
 }
 
+/** Compares answers the way the server does. */
+function isSameAnswer(given: string, correct: string): boolean {
+  const a = given.trim();
+  const b = correct.trim();
+  const difference = Math.abs(Number(a) - Number(b));
+  return Number.isNaN(difference) ? a.toLowerCase() === b.toLowerCase() : difference < 0.01;
+}
+
 export const aiCoachApi = {
   recordAttempts: async (
     playerId: string,
@@ -165,7 +171,13 @@ export const aiCoachApi = {
     try {
       // Drain any pending sync attempts as well
       const pending = await getPendingSyncAttempts();
-      const allToSync = [...pending, ...attempts];
+      // saveAttempts() may already have queued these, so send each one only once
+      const pendingIds = new Set(pending.map((a) => a.attempt_id));
+      const allToSync = [
+        ...pending,
+        ...attempts.filter((a) => !a.attempt_id || !pendingIds.has(a.attempt_id)),
+      ];
+      if (!allToSync.length) return { recorded: 0 };
       const res = await request<{ recorded: number }>("/coach/record-attempts", {
         method: "POST",
         body: JSON.stringify({
@@ -238,7 +250,9 @@ export const aiCoachApi = {
     sessionId: string,
     playerId: string,
     questionIndex: number,
-    studentAnswer: string
+    studentAnswer: string,
+    question: CoachingSessionData["verified_practice"][number],
+    masteryBefore: number
   ): Promise<{
     is_correct: boolean;
     correct_answer: string;
@@ -259,14 +273,17 @@ export const aiCoachApi = {
         }),
       });
     } catch {
-      // Offline evaluation fallback
+      // The server is unreachable, so check the answer here and leave mastery unchanged
+      const isCorrect = isSameAnswer(studentAnswer, question.correct_answer);
       return {
-        is_correct: true,
-        correct_answer: studentAnswer,
-        feedback: "Great work! You applied the core concept successfully.",
-        mastery_before: 50,
-        mastery_after: 68,
-        mastery_delta: 18,
+        is_correct: isCorrect,
+        correct_answer: question.correct_answer,
+        feedback: isCorrect
+          ? `Great work! ${question.solution_method}`
+          : `The correct answer is ${question.correct_answer}. ${question.solution_method}`,
+        mastery_before: masteryBefore,
+        mastery_after: masteryBefore,
+        mastery_delta: 0,
         next_step: "summary",
       };
     }

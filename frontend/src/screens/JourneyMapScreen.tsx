@@ -19,7 +19,7 @@ import { loadJourneyState, getCachedJourneyState } from "../game/journey/storage
 import { WorldMap } from "../game/journey/components/WorldMap";
 import { DailyJourneyWidget } from "../game/journey/components/DailyJourneyWidget";
 import { LocalProfile } from "@/src/game/types";
-import { ASTRONAUT_HEADER, getLevelImage } from "@/src/game/levelAssets";
+import { ASTRONAUT_HEADER, getLevelThumbnail } from "@/src/game/levelAssets";
 import { KingdomLoadingScreen } from "./KingdomLoadingScreen";
 
 interface JourneyMapScreenProps {
@@ -156,7 +156,7 @@ export function JourneyMapScreen({
           <View style={[styles.bottomDock, { bottom: Math.max(insets.bottom, 10) + 70 }]}>
             <View style={styles.dockImageContainer}>
               <ExpoImage
-                source={getLevelImage(currentLevelDef.id)}
+                source={getLevelThumbnail(currentLevelDef.id)}
                 style={styles.dockThumbnail}
                 contentFit="cover"
                 cachePolicy="memory-disk"

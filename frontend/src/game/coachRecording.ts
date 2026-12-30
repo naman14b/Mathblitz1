@@ -1,4 +1,5 @@
 import { aiCoachApi } from "@/src/api/aiCoach";
+import { getPlayerId } from "./playerId";
 import { saveAttempts } from "./storage";
 import { LocalProfile, QuestionAttempt } from "./types";
 
@@ -12,6 +13,6 @@ export function recordForCoach(profile: LocalProfile, attempts: QuestionAttempt[
   if (attempts.length === 0) return;
   saveAttempts(attempts).catch(() => {});
   aiCoachApi
-    .recordAttempts(profile.playerName || "player_local", attempts, gameMode, profile.playerName || "Player")
+    .recordAttempts(getPlayerId(), attempts, gameMode, profile.playerName || "Player")
     .catch(() => {});
 }

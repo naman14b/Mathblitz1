@@ -16,6 +16,7 @@ import Animated, {
   withTiming,
   withSequence,
   Easing,
+  cancelAnimation,
 } from "react-native-reanimated";
 import {
   ACHIEVEMENTS,
@@ -32,10 +33,11 @@ import { makeStyles, useTheme } from "@/src/theme";
 const BADGE_SHEET = require("@/assets/badges/achievement_badges_sheet.jpg");
 const PREMIUM_SHEET = require("@/assets/badges/premium_badges_sheet.jpg");
 
-function UnlockedBadgeIcon({ emoji }: { emoji: string }) {
+function UnlockedBadgeIcon({ emoji, isActive }: { emoji: string; isActive: boolean }) {
   const rotation = useSharedValue(0);
 
   useEffect(() => {
+    if (!isActive) return;
     rotation.value = withRepeat(
       withSequence(
         withTiming(4, { duration: 1200, easing: Easing.inOut(Easing.sin) }),
@@ -44,7 +46,11 @@ function UnlockedBadgeIcon({ emoji }: { emoji: string }) {
       -1,
       true
     );
-  }, []);
+    return () => {
+      cancelAnimation(rotation);
+      rotation.value = 0;
+    };
+  }, [isActive, rotation]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rotation.value}deg` }],
@@ -59,6 +65,7 @@ function UnlockedBadgeIcon({ emoji }: { emoji: string }) {
 
 type AchievementsProps = {
   profile: LocalProfile;
+  isActive?: boolean;
   onBack: () => void;
   onEquipAchievementBadge: (id: AchievementId | null) => void;
   onEquipPremiumBadge: (id: PremiumBadgeId | null) => void;
@@ -70,6 +77,7 @@ type Tab = "achievements" | "premium";
 
 export function Achievements({
   profile,
+  isActive = true,
   onBack,
   onToggleEquipBadge,
 }: AchievementsProps) {
@@ -151,7 +159,7 @@ export function Achievements({
                 style={[styles.achievementCard, isEquipped && styles.cardEquipped, !isEarned && styles.cardLocked]}
               >
                 {isEarned ? (
-                  <UnlockedBadgeIcon emoji={achievement.emoji} />
+                  <UnlockedBadgeIcon emoji={achievement.emoji} isActive={isActive} />
                 ) : (
                   <Text style={styles.achievementEmoji}>🔒</Text>
                 )}
