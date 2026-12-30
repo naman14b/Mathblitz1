@@ -17,6 +17,7 @@ import { getChallengeQuestions, getRapidFireQuestions } from "@/src/game/challen
 import { playSound } from "@/src/game/sounds";
 import { LocalProfile } from "@/src/game/types";
 import { IconButton, PrimaryButton, ScreenTitle } from "@/src/components/ui";
+import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { makeStyles, useTheme } from "@/src/theme";
 
 type Phase = "loading" | "playing" | "review" | "empty";
@@ -47,7 +48,6 @@ export function ChallengeGame({
   const [comboCount, setComboCount] = useState(0);
   const stats = useRef({ correct: 0, total: 0 });
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const autoAdvanceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pop = useRef(new Animated.Value(1)).current;
 
   // Rapid-fire pulsing progress bar
@@ -76,13 +76,6 @@ export function ChallengeGame({
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
-    }
-  };
-
-  const clearAutoAdvance = () => {
-    if (autoAdvanceRef.current) {
-      clearTimeout(autoAdvanceRef.current);
-      autoAdvanceRef.current = null;
     }
   };
 
@@ -122,7 +115,6 @@ export function ChallengeGame({
     startTimerFor(items[0].time_limit_seconds);
     return () => {
       stopTimer();
-      clearAutoAdvance();
     };
   }, [tier, startTimerFor, rapidFire]);
 
@@ -131,7 +123,6 @@ export function ChallengeGame({
   const rapidFireBonus = rapidFire ? 1.5 : 1;
 
   const advance = useCallback(() => {
-    clearAutoAdvance();
     setSelected(null);
     setFeedback(null);
     if (index + 1 >= questions.length) {
@@ -144,6 +135,13 @@ export function ChallengeGame({
     setIndex(next);
     startTimerFor(questions[next].time_limit_seconds);
   }, [index, questions, tier, xpMultiplier, rapidFireBonus, onFinish, startTimerFor]);
+
+  // In rapid-fire, move on 1.2s after an answer or a timeout
+  useEffect(() => {
+    if (!rapidFire || !feedback) return;
+    const timer = setTimeout(advance, 1200);
+    return () => clearTimeout(timer);
+  }, [rapidFire, feedback, advance]);
 
   const answer = (option: string) => {
     if (feedback || !current) return;
@@ -169,13 +167,6 @@ export function ChallengeGame({
       Animated.spring(pop, { toValue: 1.05, useNativeDriver: true }),
       Animated.spring(pop, { toValue: 1, useNativeDriver: true }),
     ]).start();
-
-    // Auto-advance in rapid-fire mode after 1.2s
-    if (rapidFire) {
-      autoAdvanceRef.current = setTimeout(() => {
-        advance();
-      }, 1200);
-    }
   };
 
   if (phase === "loading")
@@ -219,6 +210,7 @@ export function ChallengeGame({
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
+      <GameBackGuard onLeave={onBack} />
       {/* Top bar with rapid-fire badge */}
       <View style={styles.topbar}>
         <IconButton name="close" label="Exit challenge" onPress={onBack} />

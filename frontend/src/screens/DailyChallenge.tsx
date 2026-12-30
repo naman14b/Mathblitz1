@@ -9,11 +9,14 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
+import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { DailyChallengeVideo, AnimationState } from "@/src/components/DailyChallengeVideo";
 
 type Props = {
   onComplete: (score: number) => void;
   onBack: () => void;
+  /** True when today's tokens were already earned, so a replay pays nothing. */
+  rewardClaimed: boolean;
 };
 
 type Question = {
@@ -60,7 +63,7 @@ function createOptions(answer: number): number[] {
   return Array.from(values).sort(() => Math.random() - 0.5);
 }
 
-export default function DailyChallenge({ onComplete, onBack }: Props) {
+export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Props) {
   const [question, setQuestion] = useState<Question>(() => createQuestion());
   const [options, setOptions] = useState<number[]>([]);
   const [score, setScore] = useState(0);
@@ -94,7 +97,17 @@ export default function DailyChallenge({ onComplete, onBack }: Props) {
     setOptions(createOptions(question.answer));
   }, [question]);
 
-  const handleWin = (finalScore: number = score) => {
+  // Leaving after a win, by any route, must still count the win, and only once
+  const hasClaimedRef = useRef(false);
+  const claimWin = () => {
+    if (hasClaimedRef.current) return;
+    hasClaimedRef.current = true;
+    onComplete(score);
+  };
+  const hasWon = gameStatus === "cinematic_win" || gameStatus === "won";
+  const leave = hasWon ? claimWin : onBack;
+
+  const handleWin = () => {
     // 1. Immediately hide questions & answers, switch video to Win (Boy jumping to other side of path)
     setGameStatus("cinematic_win");
     setAnimationState("win");
@@ -103,7 +116,6 @@ export default function DailyChallenge({ onComplete, onBack }: Props) {
     // 2. Play 5.2s of the full-screen cinematic video before revealing victory results
     scheduleTimeout(() => {
       setGameStatus("won");
-      onComplete(finalScore);
     }, 5200);
   };
 
@@ -142,7 +154,7 @@ export default function DailyChallenge({ onComplete, onBack }: Props) {
         if (current <= 1) {
           clearInterval(timer);
           if (scoreRef.current >= 5) {
-            handleWinRef.current(scoreRef.current);
+            handleWinRef.current();
           } else {
             handleLossRef.current("Time's up! You couldn't outrun the snake.", scoreRef.current);
           }
@@ -185,7 +197,7 @@ export default function DailyChallenge({ onComplete, onBack }: Props) {
       // Check win condition (Target score reached -> boy escapes)
       if (nextScore >= TARGET_WIN_SCORE) {
         scheduleTimeout(() => {
-          handleWin(nextScore);
+          handleWin();
         }, 300);
         return;
       }
@@ -241,12 +253,13 @@ export default function DailyChallenge({ onComplete, onBack }: Props) {
     <View style={styles.root}>
       {/* Dynamic Animated Video Background: Chase, Win, or Jail */}
       <DailyChallengeVideo state={animationState} />
+      <GameBackGuard onLeave={onBack} onBackWhenOver={gameStatus === "playing" ? undefined : leave} />
 
       <Animated.View style={[styles.container, shakeAnimatedStyle]}>
         {/* Top Navigation Bar matching Mockup */}
         <View style={styles.header}>
           <Pressable
-            onPress={onBack}
+            onPress={leave}
             style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}
           >
             <Ionicons name="chevron-back" size={18} color="#FFFFFF" />
@@ -426,12 +439,12 @@ export default function DailyChallenge({ onComplete, onBack }: Props) {
 
               <View style={styles.rewardPill}>
                 <Ionicons name="star" size={18} color="#F59E0B" />
-                <Text style={styles.rewardText}>+5 Tokens Earned!</Text>
+                <Text style={styles.rewardText}>{rewardClaimed ? "Today's tokens already earned" : "+5 Tokens Earned!"}</Text>
               </View>
 
               <Pressable
                 style={({ pressed }) => [styles.continueBtnWin, pressed && { opacity: 0.85 }]}
-                onPress={onBack}
+                onPress={claimWin}
               >
                 <Text style={styles.continueBtnText}>Continue to Home →</Text>
               </Pressable>

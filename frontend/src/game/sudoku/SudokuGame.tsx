@@ -19,6 +19,7 @@ import type {
 } from "@/src/game/sudoku/types";
 import { SUDOKU_CATALOGUE } from "@/src/game/sudoku/catalogue";
 import { generateSudoku } from "@/src/game/sudoku/engine";
+import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { makeStyles, useTheme } from "@/src/theme";
 import { TokenFlyAnimation, TokenFlyRef } from "@/src/components/TokenFlyAnimation";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
@@ -312,6 +313,10 @@ export function SudokuGame({
 
     return (
         <View style={styles.container}>
+            <GameBackGuard
+                onLeave={onBack}
+                onBackWhenOver={hasWon ? handleClaimVictory : secondsLeft === 0 ? onBack : undefined}
+            />
             <TokenFlyAnimation ref={tokenFlyRef} />
             <ComboDisplay combo={combo} />
 

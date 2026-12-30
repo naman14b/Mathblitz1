@@ -107,7 +107,7 @@ export function Results({
             </View>
           </View>
           <Text style={styles.balance}>
-            Balance: <Text style={styles.balanceStrong}>{tokenBalance + (adRewardClaimed ? 10 : 0)} tokens</Text>
+            Balance: <Text style={styles.balanceStrong}>{tokenBalance} tokens</Text>
           </Text>
         </View>
 

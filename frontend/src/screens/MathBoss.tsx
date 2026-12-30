@@ -15,11 +15,13 @@ import { mathBossApi, BossChallenge, BossResult } from "@/src/api/admin";
 import { IconButton, PrimaryButton } from "@/src/components/ui";
 import { playSound } from "@/src/game/sounds";
 import { LocalProfile } from "@/src/game/types";
+import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { makeStyles, useTheme } from "@/src/theme";
 
 type MathBossProps = {
   profile: LocalProfile;
   onComplete: (won: boolean, tokensChange: number) => void;
+  onLeave: () => void;
 };
 
 // Fallback local boss profiles & generator for offline play
@@ -81,7 +83,7 @@ function generateLocalQuestions(level: number, count = 20) {
   return questions;
 }
 
-export function MathBossScreen({ profile, onComplete }: MathBossProps) {
+export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -293,6 +295,17 @@ export function MathBossScreen({ profile, onComplete }: MathBossProps) {
 
   return (
     <View style={styles.container}>
+      <GameBackGuard
+        onLeave={onLeave}
+        onBackWhenOver={
+          phase === "victory"
+            ? () => onComplete(true, 10)
+            : phase === "defeat"
+            ? () => onComplete(false, -10)
+            : undefined
+        }
+        message="You will skip this boss. Your tokens won't change."
+      />
       {/* Top Banner */}
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <View style={styles.badgeRow}>

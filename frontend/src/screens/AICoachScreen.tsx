@@ -30,10 +30,12 @@ import {
   LocalProfile,
 } from "../game/types";
 import { makeStyles, useTheme } from "../theme";
+import { useBackHandler } from "../utils/useBackHandler";
 
 type AICoachScreenProps = {
   profile: LocalProfile;
   initialConceptId?: string | null;
+  isActive?: boolean;
   onBack: () => void;
 };
 
@@ -42,6 +44,7 @@ type Step = 1 | 2 | 3 | 4 | 5;
 export function AICoachScreen({
   profile,
   initialConceptId,
+  isActive = true,
   onBack,
 }: AICoachScreenProps) {
   const insets = useSafeAreaInsets();
@@ -72,6 +75,14 @@ export function AICoachScreen({
   const [userQuery, setUserQuery] = useState("");
   const [qaAnswer, setQaAnswer] = useState<string | null>(null);
   const [isAskingQA, setIsAskingQA] = useState(false);
+
+  // This tab stays mounted while hidden, so only act when it is the visible one
+  useBackHandler(() => {
+    if (!isActive) return false;
+    if (activeSession && !loading) setActiveSession(null);
+    else onBack();
+    return true;
+  });
 
   // Load player math profile on mount
   useEffect(() => {
@@ -467,7 +478,7 @@ export function AICoachScreen({
         </ScrollView>
 
         {/* Contextual Q&A Modal */}
-        <Modal visible={showQAModal} transparent animationType="slide">
+        <Modal visible={showQAModal} transparent animationType="slide" onRequestClose={() => setShowQAModal(false)}>
           <View style={styles.modalOverlay}>
             <View style={[styles.modalCard, isNight ? styles.modalNight : styles.modalDay]}>
               <View style={styles.modalHeader}>

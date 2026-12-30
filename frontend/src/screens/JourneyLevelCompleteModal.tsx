@@ -112,7 +112,12 @@ export function JourneyLevelCompleteModal({
     });
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={() => (isReviewOpen ? setIsReviewOpen(false) : onBackToMap())}
+    >
       <View style={styles.backdrop}>
         {!isReviewOpen ? (
           /* ── Summary View ── */
