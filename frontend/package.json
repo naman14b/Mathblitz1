@@ -12,6 +12,7 @@
     "build": "expo export -p web",
     "check-hooks": "node ./scripts/check-hooks.js",
     "check-catalogues": "tsx ./scripts/check-catalogues.ts",
+    "check-quests": "tsx ./scripts/check-quests-and-streaks.ts",
     "lint": "expo lint"
   },
   "dependencies": {

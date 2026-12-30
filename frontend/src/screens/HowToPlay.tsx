@@ -34,6 +34,7 @@ const SECTIONS: Section[] = [
     title: "Streaks & challenges",
     bullets: [
       "Play daily to grow your streak — miss a day and it resets to 1.",
+      "A free streak freeze covers one missed day each week.",
       "Streak of 3 unlocks the Quickfire challenges.",
       "Streak of 7 unlocks the Blitz Master challenges.",
       "The home dashboard shows how many days you still need — one more play a day and you're closer!",

@@ -16,6 +16,7 @@ import { IconButton, PrimaryButton } from "@/src/components/ui";
 import { playSound } from "@/src/game/sounds";
 import { elapsedMs, recordForCoach } from "@/src/game/coachRecording";
 import { LocalProfile, QuestionAttempt } from "@/src/game/types";
+import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -100,6 +101,7 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
   const [timeLeft, setTimeLeft] = useState(60);
   const [score, setScore] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [combo, setCombo] = useState(0);
   const [isCorrectFeedback, setIsCorrectFeedback] = useState<boolean | null>(null);
   const [bossMessage, setBossMessage] = useState("");
 
@@ -204,6 +206,7 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
     setSelectedOption(opt);
     const isRight = Number(opt) === currentQuestion.answer;
     setIsCorrectFeedback(isRight);
+    setCombo(isRight ? combo + 1 : 0);
     attemptsRef.current.push({
       prompt: currentQuestion.prompt,
       player_answer: opt,
@@ -328,6 +331,7 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
         }
         message="You will skip this boss. Your tokens won't change."
       />
+      <ComboCelebration combo={combo} />
       {/* Top Banner */}
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <View style={styles.badgeRow}>

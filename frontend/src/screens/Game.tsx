@@ -18,6 +18,7 @@ import { aiCoachApi } from "@/src/api/aiCoach";
 import { IconButton } from "@/src/components/ui";
 import { makeStyles, useTheme } from "@/src/theme";
 import { TokenFlyAnimation, TokenFlyRef } from "@/src/components/TokenFlyAnimation";
+import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
 import { preloadMidtermInterstitial, showInterstitialAd } from "@/src/services/ads";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
@@ -206,6 +207,7 @@ export function Game({ age, profile, onFinish, onBack }: { age: AgeGroupId; prof
     <GameBackGuard onLeave={onBack} onBackWhenOver={timeLeft === 0 || lives === 0 ? finish : undefined} />
     <TokenFlyAnimation ref={tokenFlyRef} />
     <ComboDisplay combo={currentCombo} />
+    <ComboCelebration combo={currentCombo} />
 
     <View style={styles.topbar}><IconButton name="close" label="Exit game" onPress={onBack} /><View style={styles.timer}><Ionicons name="timer-outline" size={19} color={timeLeft <= 10 ? colors.error : colors.brandPrimary} /><Text style={[styles.timerText, { color: timeLeft <= 10 ? colors.error : colors.onSurface }]}>{timeLeft}s</Text></View><View style={styles.lives}>{[0, 1, 2].map((heart) => <Ionicons key={heart} name={heart < lives ? "heart" : "heart-outline"} size={19} color={heart < lives ? colors.error : colors.border} />)}</View></View>
     <View style={styles.scorebar}><View><Text style={styles.scoreLabel}>SCORE</Text><Text style={styles.score}>{displayScore}</Text><Text style={styles.levelText}>LEVEL {level + 1} · TIME PRESSURE −{paceDeduction}s</Text></View><View style={styles.combo}><Ionicons name="flash" size={16} color={colors.onBrandSecondary} /><Text style={styles.comboText}>×{Math.max(1, currentCombo)}</Text><Text style={styles.comboLabel}>combo</Text></View></View>

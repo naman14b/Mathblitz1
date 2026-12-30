@@ -17,6 +17,7 @@ import { BrandMark, IconButton, ScreenTitle, SoftButton, StatTile } from "@/src/
 import { makeStyles, useTheme } from "@/src/theme";
 import { getCurrentStreak, getStreakMilestone } from "@/src/game/progress";
 import { AdBanner } from "@/src/components/AdBanner";
+import { DailyQuestsCard } from "@/src/components/DailyQuestsCard";
 import { ProactiveCoachCard } from "@/src/components/ProactiveCoachCard";
 import { localDateString } from "@/src/utils/dates";
 import { getPlayerId } from "@/src/game/playerId";
@@ -38,6 +39,7 @@ type HomeProps = {
   onAchievements: () => void;
   onThemeStore: () => void;
   onHowToPlay: () => void;
+  onGrantTokens: (amount: number) => void;
 };
 
 
@@ -194,6 +196,9 @@ export function Home({
   onDailyChallenge,
   onHowToPlay,
   onAICoach,
+  onSudoku,
+  onMathsPuzzles,
+  onGrantTokens,
 }: HomeProps) {
   const insets = useSafeAreaInsets();
   const { colors, isNight, toggleThemeMode } = useTheme();
@@ -552,6 +557,19 @@ export function Home({
             </Pressable>
           </View>
         </View>
+
+        <DailyQuestsCard
+          age={profile.ageGroup}
+          isActive={isActive}
+          onGrantTokens={onGrantTokens}
+          onGo={(target) => {
+            if (target === "daily") onDailyChallenge();
+            else if (target === "kingdom") onJourney?.();
+            else if (target === "sudoku") onSudoku();
+            else if (target === "puzzle") onMathsPuzzles();
+            else onPlay();
+          }}
+        />
 
         {/* FunGanit Kingdom Adventure Card */}
         {onJourney && (

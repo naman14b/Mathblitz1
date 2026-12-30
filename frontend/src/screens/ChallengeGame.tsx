@@ -18,6 +18,7 @@ import { playSound } from "@/src/game/sounds";
 import { recordForCoach } from "@/src/game/coachRecording";
 import { LocalProfile, QuestionAttempt } from "@/src/game/types";
 import { IconButton, PrimaryButton, ScreenTitle } from "@/src/components/ui";
+import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -226,6 +227,7 @@ export function ChallengeGame({
   return (
     <View style={[styles.root, rapidFire && styles.rootOnVideo, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
       <GameBackGuard onLeave={onBack} />
+      <ComboCelebration combo={comboCount} />
       {/* Top bar with rapid-fire badge */}
       <View style={styles.topbar}>
         <IconButton name="close" label="Exit challenge" onPress={onBack} />
