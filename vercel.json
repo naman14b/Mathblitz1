@@ -2,7 +2,15 @@
     "$schema": "https://openapi.vercel.sh/vercel.json",
     "services": {
         "frontend": {
-            "root": "frontend/"
+            "root": "frontend/",
+            "buildCommand": "npx expo export -p web",
+            "outputDirectory": "dist",
+            "rewrites": [
+                {
+                    "source": "/play",
+                    "destination": "/index.html"
+                }
+            ]
         },
         "backend": {
             "root": "backend/",
@@ -39,6 +47,30 @@
             "source": "/",
             "destination": {
                 "service": "backend"
+            }
+        },
+        {
+            "source": "/play",
+            "destination": {
+                "service": "frontend"
+            }
+        },
+        {
+            "source": "/_expo/(.*)",
+            "destination": {
+                "service": "frontend"
+            }
+        },
+        {
+            "source": "/assets/(.*)",
+            "destination": {
+                "service": "frontend"
+            }
+        },
+        {
+            "source": "/favicon.ico",
+            "destination": {
+                "service": "frontend"
             }
         }
     ]
