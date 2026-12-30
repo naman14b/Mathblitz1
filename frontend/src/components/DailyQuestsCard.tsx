@@ -96,7 +96,7 @@ export function DailyQuestsCard({ age, isActive, onGo, onGrantTokens }: Props) {
       <Modal visible={open && isActive} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={styles.overlay}>
           <Pressable accessibilityLabel="Close daily quests" style={styles.backdrop} onPress={() => setOpen(false)} />
-          <View style={styles.dialog}>
+          <View style={[styles.dialog, isNight && styles.dialogNight]}>
             <ScrollView contentContainerStyle={styles.dialogContent}>
               <Text style={styles.dialogTitle}>Daily Quests</Text>
               {quests.map((quest) => {
@@ -170,6 +170,8 @@ const useStyles = makeStyles((colors) => ({
   overlay: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   backdrop: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0, 0, 0, 0.6)" },
   dialog: { width: "100%", maxWidth: 380, maxHeight: "90%", backgroundColor: colors.surface, borderRadius: 24, overflow: "hidden" },
+  // Night surfaces are see-through, which makes a dialog hard to read
+  dialogNight: { backgroundColor: "#0B1120" },
   dialogContent: { padding: 20, gap: 12 },
   dialogTitle: { color: colors.onSurface, fontSize: 20, fontWeight: "900" },
   quest: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, padding: 12, backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.border },
