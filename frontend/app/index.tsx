@@ -13,6 +13,8 @@ import { isSudokuUnlocked } from "@/src/game/storage";
 import { MATHS_CATALOGUE } from "@/src/game/mathspuzzles/catalogue";
 import { SUDOKU_TIERS } from "@/src/game/sudoku/types";
 import { ChallengeGame } from "@/src/screens/ChallengeGame";
+import { RapidFireChallenge } from "@/src/screens/RapidFireChallenge";
+import { isChallengePassed } from "@/src/game/challenges";
 import { Game } from "@/src/screens/Game";
 import { Home } from "@/src/screens/Home";
 import { HowToPlay } from "@/src/screens/HowToPlay";
@@ -422,7 +424,7 @@ export default function Index() {
   const finishChallenge = async (summary: { tier: ChallengeTier; correct: number; total: number; xp: number }) => {
     const today = new Date().toISOString().slice(0, 10);
     const alreadyClaimed = profile.challengeClaims?.[summary.tier] === today;
-    const passed = summary.total > 0 && summary.correct >= Math.ceil(summary.total * 0.6);
+    const passed = isChallengePassed(summary.correct, summary.total);
     const shouldGrant = !alreadyClaimed && passed;
     const tokenReward = shouldGrant ? CHALLENGE_TOKEN_REWARD[summary.tier] : 0;
     const challengeClaims = { ...profile.challengeClaims };
@@ -914,12 +916,12 @@ function AppShell({
     }
 
     if (screen === "challenge" && challengeTier) {
+      const ChallengeScreen = challengeRapidFire ? RapidFireChallenge : ChallengeGame;
       return (
-        <ChallengeGame
+        <ChallengeScreen
           tier={challengeTier}
           profile={profile}
           onFinish={finishChallenge}
-          rapidFire={challengeRapidFire}
           onBack={() => {
             setChallengeTier(null);
             setChallengeRapidFire(false);
