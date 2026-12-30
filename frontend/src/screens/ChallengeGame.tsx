@@ -30,12 +30,18 @@ export function ChallengeGame({
   onFinish,
   onBack,
   rapidFire = false,
+  fixedQuestions,
+  title,
 }: {
   tier: ChallengeTier;
   profile: LocalProfile;
-  onFinish: (summary: { tier: ChallengeTier; correct: number; total: number; xp: number }) => void;
+  onFinish: (summary: { tier: ChallengeTier; correct: number; total: number; xp: number; seconds: number }) => void;
   onBack: () => void;
   rapidFire?: boolean;
+  /** Plays exactly these questions, in place of a random set for the tier. */
+  fixedQuestions?: ExtendedChallengeQuestion[];
+  /** Shown in the top bar. */
+  title?: string;
 }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -48,7 +54,7 @@ export function ChallengeGame({
   const [selected, setSelected] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<"correct" | "wrong" | null>(null);
   const [comboCount, setComboCount] = useState(0);
-  const stats = useRef({ correct: 0, total: 0 });
+  const stats = useRef({ correct: 0, total: 0, seconds: 0 });
   const attempts = useRef<QuestionAttempt[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pop = useRef(new Animated.Value(1)).current;
@@ -106,9 +112,9 @@ export function ChallengeGame({
   );
 
   useEffect(() => {
-    const items = rapidFire
+    const items = fixedQuestions ?? (rapidFire
       ? getRapidFireQuestions(tier, 7, profile.ageGroup)
-      : getChallengeQuestions(tier, 5, undefined, profile.ageGroup);
+      : getChallengeQuestions(tier, 5, undefined, profile.ageGroup));
     if (items.length === 0) {
       setPhase("empty");
       return;
@@ -119,26 +125,27 @@ export function ChallengeGame({
     return () => {
       stopTimer();
     };
-  }, [tier, startTimerFor, rapidFire, profile.ageGroup]);
+  }, [tier, startTimerFor, rapidFire, profile.ageGroup, fixedQuestions]);
 
   const current = questions[index];
   const xpMultiplier = tier === "7-day" ? 50 : 25;
   const rapidFireBonus = rapidFire ? 1.5 : 1;
 
   const advance = useCallback(() => {
+    stats.current.seconds += questions[index].time_limit_seconds - timeLeft;
     setSelected(null);
     setFeedback(null);
     if (index + 1 >= questions.length) {
       recordForCoach(profile, attempts.current, rapidFire ? "rapid" : "challenge");
       const baseXp = stats.current.correct * xpMultiplier;
       const finalXp = Math.round(baseXp * rapidFireBonus);
-      onFinish({ tier, correct: stats.current.correct, total: questions.length, xp: finalXp });
+      onFinish({ tier, correct: stats.current.correct, total: questions.length, xp: finalXp, seconds: stats.current.seconds });
       return;
     }
     const next = index + 1;
     setIndex(next);
     startTimerFor(questions[next].time_limit_seconds);
-  }, [index, questions, tier, xpMultiplier, rapidFireBonus, onFinish, startTimerFor, profile, rapidFire]);
+  }, [index, questions, timeLeft, tier, xpMultiplier, rapidFireBonus, onFinish, startTimerFor, profile, rapidFire]);
 
   // In rapid-fire, move on 1.2s after an answer or a timeout
   useEffect(() => {
@@ -237,6 +244,7 @@ export function ChallengeGame({
             <Text style={styles.rapidBadgeText}>{tierLabel}</Text>
           </View>
         )}
+        {title ? <Text style={styles.topTitle}>{title}</Text> : null}
         <View style={styles.timer}>
           <Ionicons
             name="timer-outline"

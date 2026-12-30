@@ -1,13 +1,40 @@
 import { AgeGroupId, Question } from "./types";
 
-const rand = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
-const shuffle = <T,>(items: T[]) => [...items].sort(() => Math.random() - 0.5);
+let random: () => number = Math.random;
+
+/** Runs `make` with random numbers that are the same on every phone for the same seed. */
+export function withSeed<T>(seed: number, make: () => T): T {
+  let state = seed;
+  // mulberry32
+  random = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  try {
+    return make();
+  } finally {
+    random = Math.random;
+  }
+}
+
+const rand = (min: number, max: number) => Math.floor(random() * (max - min + 1)) + min;
+// Not sort(() => random() - 0.5), which gives a different order on Android and on the web
+const shuffle = <T,>(items: T[]) => {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = rand(0, i);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+};
 const safeNumber = (value: number) => Number(value.toFixed(2));
 
 function choices(answer: number, spread: number, decimals = false): string[] {
   const values = new Set<number>([answer]);
   while (values.size < 4) {
-    const delta = rand(1, Math.max(2, spread)) * (Math.random() > 0.5 ? 1 : -1);
+    const delta = rand(1, Math.max(2, spread)) * (random() > 0.5 ? 1 : -1);
     values.add(safeNumber(answer + delta));
   }
   return shuffle([...values]).map((value) => decimals ? value.toFixed(2) : String(value));
@@ -18,7 +45,7 @@ function questionFor(age: AgeGroupId, level: number): Omit<Question, "id"> {
   if (age === "6-7") {
     const a = rand(2, 12 + scale * 3);
     const b = rand(1, Math.min(a, 10 + scale * 2));
-    const add = Math.random() > 0.45;
+    const add = random() > 0.45;
     const answer = add ? a + b : a - b;
     return {
       prompt: `${a} ${add ? "+" : "−"} ${b} = ?`,

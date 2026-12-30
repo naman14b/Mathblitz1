@@ -15,6 +15,7 @@ import { MATHS_CATALOGUE } from "@/src/game/mathspuzzles/catalogue";
 import { SUDOKU_TIERS } from "@/src/game/sudoku/types";
 import { ChallengeGame } from "@/src/screens/ChallengeGame";
 import { isChallengePassed } from "@/src/game/challenges";
+import { FRIEND_QUESTIONS } from "@/src/game/friendChallenge";
 import { Game } from "@/src/screens/Game";
 import { Home } from "@/src/screens/Home";
 import { HowToPlay } from "@/src/screens/HowToPlay";
@@ -34,6 +35,10 @@ import { getPuzzleStars, markPlayedToday, withNewBadges } from "@/src/game/progr
 import { openDailyGift } from "@/src/game/dailyGift";
 import { requestReminderPermission, syncReminders } from "@/src/services/reminders";
 import { MathBossScreen } from "@/src/screens/MathBoss";
+import { FriendChallenge } from "@/src/screens/FriendChallenge";
+import { PetScreen } from "@/src/screens/PetScreen";
+import { StickerAlbum } from "@/src/screens/StickerAlbum";
+import { clearCollection, loadCollection, recordPlay, winWeekend } from "@/src/game/collectionStore";
 import { AICoachScreen } from "@/src/screens/AICoachScreen";
 import { JourneyMapScreen } from "@/src/screens/JourneyMapScreen";
 import { JourneyPlayScreen } from "@/src/screens/JourneyPlayScreen";
@@ -71,6 +76,10 @@ type Screen =
   | "achievements"
   | "theme-store"
   | "math-boss"
+  | "weekend-boss"
+  | "friend-challenge"
+  | "pet"
+  | "stickers"
   | "ai-coach"
   | "journey-map"
   | "journey-play";
@@ -185,6 +194,8 @@ const BACK_TARGETS: Partial<Record<Screen, Screen>> = {
   "puzzles-hub": "home",
   leaderboards: "home",
   achievements: "home",
+  pet: "home",
+  stickers: "home",
 };
 
 const GAME_SCREENS = new Set<Screen>([
@@ -194,6 +205,8 @@ const GAME_SCREENS = new Set<Screen>([
   "sudoku-game",
   "puzzle-game",
   "math-boss",
+  "weekend-boss",
+  "friend-challenge",
   "journey-map",
   "journey-play",
 ]);
@@ -206,6 +219,7 @@ const STREAK_SCREENS = new Set<Screen>([
   "sudoku-game",
   "puzzle-game",
   "journey-play",
+  "weekend-boss",
 ]);
 
 // Screens that show the wallpaper itself. The others put text straight on it, so it is softened there.
@@ -330,6 +344,38 @@ export default function Index() {
     await saveAndNavigate(next, pendingBossNextScreen, { challengeCompleted: won });
   };
 
+  // ── Weekend boss, friend challenge and pet ────────────────────────────────
+  // Kept from the start of the fight, because midnight on Sunday can pass during it
+  const [weekend, setWeekend] = useState<string | null>(null);
+
+  const finishWeekendBoss = async (won: boolean) => {
+    const tokens = won && weekend ? await winWeekend(weekend) : 0;
+    if (won) void recordPlay("weekend");
+    await saveAndNavigate({ ...profile, tokens: profile.tokens + tokens }, "home", { challengeCompleted: won });
+  };
+
+  const finishFriendChallenge = (correct: number, xp: number) => {
+    if (correct > 0) void recordPlay("friend");
+    setProfile((current) => {
+      const next = withNewBadges(
+        { ...markPlayedToday(current), totalXp: current.totalXp + xp },
+        { challengeCompleted: isChallengePassed(correct, FRIEND_QUESTIONS) },
+      );
+      void saveProfile(next);
+      return next;
+    });
+  };
+
+  const spendTokens = (amount: number): boolean => {
+    if (profile.tokens < amount) return false;
+    setProfile((current) => {
+      const next = { ...current, tokens: Math.max(0, current.tokens - amount) };
+      void saveProfile(next);
+      return next;
+    });
+    return true;
+  };
+
   // The sound and vibration helpers follow these settings on every screen
   useEffect(() => {
     setSoundEnabled(profile.settings.sound);
@@ -389,6 +435,7 @@ export default function Index() {
     initAdMob().catch(() => { });
     preloadSounds();
     loadJourneyState().catch(() => { });
+    void loadCollection();
     let splashTimer: ReturnType<typeof setTimeout> | null = null;
     loadProfile().then((saved) => {
       if (!active) return;
@@ -524,6 +571,7 @@ export default function Index() {
     await (won ? processWinAndNavigate : saveAndNavigate)(next, "results", { gameResult });
   };
   const finishChallenge = async (summary: { tier: ChallengeTier; correct: number; total: number; xp: number }) => {
+    if (summary.correct > 0) void recordPlay("challenge");
     const today = localDateString();
     const alreadyClaimed = profile.challengeClaims?.[summary.tier] === today;
     const passed = isChallengePassed(summary.correct, summary.total);
@@ -577,7 +625,7 @@ export default function Index() {
 
   const openLeaderboards = () => setScreen("leaderboards");
   const updateSettings = async (settings: AppSettings) => { const next = { ...profile, settings }; setProfile(next); await saveProfile(next); };
-  const reset = async () => { await Promise.all([resetProfile(), resetJourneyState(), syncReminders(null, false), clearQuests(), clearStreakFreeze()]); setProfile(DEFAULT_PROFILE); setResult(null); setScreen("name"); };
+  const reset = async () => { await Promise.all([resetProfile(), resetJourneyState(), syncReminders(null, false), clearQuests(), clearStreakFreeze(), clearCollection()]); setProfile(DEFAULT_PROFILE); setResult(null); setScreen("name"); };
   const openChallenge = (tier: ChallengeTier, rapid: boolean = false) => { setChallengeTier(tier); setChallengeRapidFire(rapid); setScreen("challenge"); };
 
   // ── Badge & Achievement handlers (Max 2 badges equipped at a time) ─────────
@@ -775,6 +823,14 @@ export default function Index() {
         saveAndNavigate={saveAndNavigate}
         onMathBossComplete={handleMathBossComplete}
         onMathBossLeave={() => setScreen(pendingBossNextScreen)}
+        weekend={weekend}
+        openWeekendBoss={(key) => {
+          setWeekend(key);
+          setScreen("weekend-boss");
+        }}
+        finishWeekendBoss={finishWeekendBoss}
+        finishFriendChallenge={finishFriendChallenge}
+        spendTokens={spendTokens}
       />
     </ThemeContext.Provider>
   );
@@ -829,6 +885,11 @@ type AppShellProps = {
   saveAndNavigate: (p: LocalProfile, targetScreen: Screen) => Promise<void>;
   onMathBossComplete: (won: boolean, tokensChange: number) => Promise<void>;
   onMathBossLeave: () => void;
+  weekend: string | null;
+  openWeekendBoss: (weekend: string) => void;
+  finishWeekendBoss: (won: boolean) => void;
+  finishFriendChallenge: (correct: number, xp: number) => void;
+  spendTokens: (amount: number) => boolean;
 };
 
 function AppShell({
@@ -842,7 +903,8 @@ function AppShell({
   isDailyRewardClaimed, grantBonusTokens,
   updateSettings, reset, openChallenge,
   equipAchievementBadge, equipPremiumBadge, toggleEquipBadge, purchasePremiumBadge, activateTheme, unlockTheme, openGift, setReminder,
-  processWinAndNavigate, saveAndNavigate, onMathBossComplete, onMathBossLeave, changeAvatar, setChallengeRapidFire,
+  processWinAndNavigate, saveAndNavigate, onMathBossComplete, onMathBossLeave,
+  weekend, openWeekendBoss, finishWeekendBoss, finishFriendChallenge, spendTokens, changeAvatar, setChallengeRapidFire,
 }: AppShellProps) {
   const { isNight } = useTheme();
   const showNavBar =
@@ -916,6 +978,10 @@ function AppShell({
             onThemeStore={() => setScreen("theme-store")}
             onHowToPlay={() => setScreen("howto")}
             onGrantTokens={grantBonusTokens}
+            onWeekendBoss={openWeekendBoss}
+            onPet={() => setScreen("pet")}
+            onStickers={() => setScreen("stickers")}
+            onFriendChallenge={() => setScreen("friend-challenge")}
             onSudoku={() => setScreen("sudoku-hub")}
             onMathsPuzzles={() => setScreen("puzzles-hub")}
             onAICoach={(conceptId?: string) => {
@@ -1266,6 +1332,29 @@ function AppShell({
           onLeave={onMathBossLeave}
         />
       );
+    }
+
+    if (screen === "weekend-boss" && weekend) {
+      return (
+        <MathBossScreen
+          weekend={weekend}
+          profile={profile}
+          onComplete={finishWeekendBoss}
+          onLeave={() => setScreen("home")}
+        />
+      );
+    }
+
+    if (screen === "friend-challenge") {
+      return <FriendChallenge profile={profile} onBack={() => setScreen("home")} onFinished={finishFriendChallenge} />;
+    }
+
+    if (screen === "pet") {
+      return <PetScreen tokens={profile.tokens} onBack={() => setScreen("home")} onSpendTokens={spendTokens} />;
+    }
+
+    if (screen === "stickers") {
+      return <StickerAlbum onBack={() => setScreen("home")} onGrantTokens={grantBonusTokens} />;
     }
 
     if (screen === "results" && result) {

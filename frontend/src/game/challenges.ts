@@ -438,7 +438,7 @@ const BANK_AGES: Record<ChallengeTier, AgeGroupId[]> = {
 };
 
 /** Questions made for the player's age, for ages the bank is too hard for. */
-function createAgeQuestions(tier: ChallengeTier, count: number, age: AgeGroupId, mode: ChallengeMode): ExtendedChallengeQuestion[] {
+export function createAgeQuestions(tier: ChallengeTier, count: number, age: AgeGroupId, mode: ChallengeMode): ExtendedChallengeQuestion[] {
   return createQuestionSet(age, tier === "7-day" ? 3 : 1, count).map((q) => ({
     id: q.id,
     tier,
