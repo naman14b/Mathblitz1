@@ -14,7 +14,6 @@ import { isSudokuUnlocked } from "@/src/game/storage";
 import { MATHS_CATALOGUE } from "@/src/game/mathspuzzles/catalogue";
 import { SUDOKU_TIERS } from "@/src/game/sudoku/types";
 import { ChallengeGame } from "@/src/screens/ChallengeGame";
-import { RapidFireChallenge } from "@/src/screens/RapidFireChallenge";
 import { isChallengePassed } from "@/src/game/challenges";
 import { Game } from "@/src/screens/Game";
 import { Home } from "@/src/screens/Home";
@@ -1108,10 +1107,10 @@ function AppShell({
     }
 
     if (screen === "challenge" && challengeTier) {
-      const ChallengeScreen = challengeRapidFire ? RapidFireChallenge : ChallengeGame;
       return (
-        <ChallengeScreen
+        <ChallengeGame
           tier={challengeTier}
+          rapidFire={challengeRapidFire}
           profile={profile}
           onFinish={finishChallenge}
           onBack={() => {
