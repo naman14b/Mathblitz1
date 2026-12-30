@@ -1,4 +1,5 @@
 import { storage } from "@/src/utils/storage";
+import { clearPlayerId, loadPlayerId } from "./playerId";
 import { AvatarId, AVATARS, DEFAULT_PROFILE, LocalProfile } from "./types";
 const PRIMARY_PROFILE_KEY = "funganit.profile.v1";
 const LEGACY_PROFILE_KEY = "mathblitz.profile.v1";
@@ -70,6 +71,8 @@ export async function loadProfile(): Promise<LocalProfile> {
   if (!raw) {
     raw = await storage.getItem<any>(LEGACY_PROFILE_KEY, null);
   }
+  const { isNew } = await loadPlayerId();
+  if (isNew) await requeueSavedAttempts();
   return migrateProfile(raw ?? DEFAULT_PROFILE);
 }
 
@@ -80,6 +83,10 @@ export async function saveProfile(profile: LocalProfile): Promise<void> {
 export async function resetProfile(): Promise<void> {
   await storage.removeItem(PRIMARY_PROFILE_KEY);
   await storage.removeItem(LEGACY_PROFILE_KEY);
+  // The next player on this device starts with their own id and an empty Coach history
+  await Promise.all([ATTEMPTS_KEY, PENDING_SYNC_KEY, COACH_INSIGHT_KEY].map((key) => storage.removeItem(key)));
+  await clearPlayerId();
+  await loadPlayerId();
 }
 
 // --- Query Helpers ------------------------------------------------------------
@@ -108,20 +115,50 @@ const ATTEMPTS_KEY = "mathblitz.attempts.v1";
 const PENDING_SYNC_KEY = "mathblitz.pending_sync_attempts.v1";
 const COACH_INSIGHT_KEY = "mathblitz.coach_insight.v1";
 
-export async function saveAttempts(newAttempts: any[]): Promise<void> {
-  if (!newAttempts || !newAttempts.length) return;
-  const enriched = newAttempts.map((a) => ({
-    ...a,
-    attempt_id: a.attempt_id || `att_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
-  }));
-  const existing = (await storage.getItem<any[]>(ATTEMPTS_KEY, [])) || [];
-  const merged = [...existing, ...enriched].slice(-200); // Keep last 200 attempts locally
-  await storage.setItem(ATTEMPTS_KEY, merged);
+const createAttemptId = () => `att_${Date.now()}_${Math.random().toString(36).substring(2, 12)}`;
 
-  // Also queue for server sync
-  const pending = (await storage.getItem<any[]>(PENDING_SYNC_KEY, [])) || [];
-  const mergedPending = [...pending, ...enriched].slice(-100);
-  await storage.setItem(PENDING_SYNC_KEY, mergedPending);
+// Saving and clearing both rewrite the whole queue, so they take turns
+let queueWork: Promise<void> = Promise.resolve();
+function updateQueue(work: () => Promise<void>): Promise<void> {
+  const next = queueWork.then(work);
+  queueWork = next.catch(() => {});
+  return next;
+}
+
+/**
+ * Saves attempts on the device and queues them for the server. Gives each attempt its
+ * attempt_id right away, on the object itself, so that passing the same attempts to
+ * recordAttempts() afterwards can't count them twice.
+ */
+export function saveAttempts(newAttempts: any[]): Promise<void> {
+  if (!newAttempts || !newAttempts.length) return Promise.resolve();
+  for (const attempt of newAttempts) {
+    attempt.attempt_id = attempt.attempt_id || createAttemptId();
+  }
+  const added = [...newAttempts];
+
+  return updateQueue(async () => {
+    const existing = (await storage.getItem<any[]>(ATTEMPTS_KEY, [])) || [];
+    await storage.setItem(ATTEMPTS_KEY, [...existing, ...added].slice(-200)); // Keep last 200 attempts locally
+
+    // Also queue for server sync
+    const pending = (await storage.getItem<any[]>(PENDING_SYNC_KEY, [])) || [];
+    await storage.setItem(PENDING_SYNC_KEY, [...pending, ...added].slice(-100));
+  });
+}
+
+/**
+ * Queues recent attempts again when a player gets their own id, so their Coach history
+ * carries over. The server already has the old attempt ids under the player's name,
+ * so these need new ones.
+ */
+function requeueSavedAttempts(): Promise<void> {
+  return updateQueue(async () => {
+    const saved = (await storage.getItem<any[]>(ATTEMPTS_KEY, [])) || [];
+    if (!saved.length) return;
+    const recent = saved.slice(-100).map((a) => ({ ...a, attempt_id: createAttemptId() }));
+    await storage.setItem(PENDING_SYNC_KEY, recent);
+  });
 }
 
 export async function getPendingSyncAttempts(): Promise<any[]> {
@@ -131,9 +168,10 @@ export async function getPendingSyncAttempts(): Promise<any[]> {
 export async function clearSyncedAttempts(syncedIds: string[]): Promise<void> {
   if (!syncedIds || !syncedIds.length) return;
   const idSet = new Set(syncedIds);
-  const pending = (await storage.getItem<any[]>(PENDING_SYNC_KEY, [])) || [];
-  const remaining = pending.filter((a) => !idSet.has(a.attempt_id));
-  await storage.setItem(PENDING_SYNC_KEY, remaining);
+  await updateQueue(async () => {
+    const pending = (await storage.getItem<any[]>(PENDING_SYNC_KEY, [])) || [];
+    await storage.setItem(PENDING_SYNC_KEY, pending.filter((a) => !idSet.has(a.attempt_id)));
+  });
 }
 
 export async function loadRecentAttempts(limit: number = 50): Promise<any[]> {

@@ -11,6 +11,8 @@ type AdMobModule = typeof import("react-native-google-mobile-ads");
 
 let isInitialized = false;
 let initPromise: Promise<boolean> | null = null;
+// Google's consent answer. No ad may be requested while this is false.
+let adsAllowed = true;
 let latestAgeGroup: string | null | undefined = undefined;
 let lastInterstitialShownAt = 0;
 let preloadedInterstitial: any = null;
@@ -104,7 +106,6 @@ export async function initAdMob(initialAgeGroup?: string | null): Promise<boolea
 
     try {
       // 1. Google UMP Consent update in background (non-blocking)
-      let canRequestAds = true;
       try {
         const { AdsConsent } = ads;
         if (AdsConsent) {
@@ -117,7 +118,7 @@ export async function initAdMob(initialAgeGroup?: string | null): Promise<boolea
             finalConsent = (await AdsConsent.loadAndShowConsentFormIfRequired()) ?? consentInfo;
           }
           if (typeof finalConsent?.canRequestAds === "boolean") {
-            canRequestAds = finalConsent.canRequestAds;
+            adsAllowed = finalConsent.canRequestAds;
           }
         }
       } catch (consentErr) {
@@ -137,11 +138,9 @@ export async function initAdMob(initialAgeGroup?: string | null): Promise<boolea
 
       isInitialized = true;
 
-      // 4. Preload initial interstitial & rewarded ads if ads can be requested
-      if (canRequestAds) {
-        preloadMidtermInterstitial();
-        preloadRewardedAd();
-      }
+      // 4. Preload initial interstitial & rewarded ads (skipped without consent)
+      preloadMidtermInterstitial();
+      preloadRewardedAd();
 
       return true;
     } catch (err) {
@@ -158,7 +157,8 @@ export async function initAdMob(initialAgeGroup?: string | null): Promise<boolea
  * Preload the Midterm Interstitial Ad so it is ready when a game session ends.
  */
 export function preloadMidtermInterstitial() {
-  if (isPreloadingInterstitial || preloadedInterstitial) {
+  // initAdMob() preloads the first ad itself, once it has the consent answer
+  if (!isInitialized || !adsAllowed || isPreloadingInterstitial || preloadedInterstitial) {
     return;
   }
   const ads = getNativeAdMob();
@@ -214,7 +214,7 @@ export function showMidtermInterstitial(): Promise<boolean> {
     }
 
     const ads = getNativeAdMob();
-    if (!ads) {
+    if (!ads || !adsAllowed) {
       resolve(false);
       return;
     }
@@ -258,68 +258,9 @@ export function showMidtermInterstitial(): Promise<boolean> {
       return;
     }
 
-    // If not ready, load and show on the fly without blocking user indefinitely (6s timeout)
-    try {
-      const adUnits = getActiveAdUnits();
-      const adUnitId = isTestMode()
-        ? ads.TestIds?.INTERSTITIAL || ADMOB_TEST_IDS.INTERSTITIAL
-        : adUnits.INTERSTITIAL;
-
-      const interstitial = ads.InterstitialAd.createForAdRequest(adUnitId, {
-        requestNonPersonalizedAdsOnly: true,
-      });
-
-      let finished = false;
-      const cleanup = () => {
-        clearTimeout(timeout);
-        unsubLoaded();
-        unsubClosed();
-        unsubError();
-      };
-
-      const settle = (shown: boolean) => {
-        if (finished) return;
-        finished = true;
-        cleanup();
-        if (shown) {
-          lastInterstitialShownAt = Date.now();
-        }
-        preloadMidtermInterstitial();
-        resolve(shown);
-      };
-
-      const timeout = setTimeout(() => {
-        console.log("[AdMob] Interstitial on-demand load timed out.");
-        settle(false);
-      }, 6000);
-
-      const unsubLoaded = interstitial.addAdEventListener(ads.AdEventType.LOADED, () => {
-        if (finished) return;
-        try {
-          Promise.resolve(interstitial.show()).catch((err) => {
-            console.log("[AdMob] Interstitial show rejection:", err);
-            settle(false);
-          });
-        } catch (err) {
-          console.log("[AdMob] Interstitial show exception:", err);
-          settle(false);
-        }
-      });
-
-      const unsubClosed = interstitial.addAdEventListener(ads.AdEventType.CLOSED, () => {
-        settle(true);
-      });
-
-      const unsubError = interstitial.addAdEventListener(ads.AdEventType.ERROR, (error: unknown) => {
-        console.log("[AdMob] Interstitial load/show error:", error);
-        settle(false);
-      });
-
-      interstitial.load();
-    } catch (err) {
-      console.log("[AdMob] Interstitial exception:", err);
-      resolve(false);
-    }
+    // Not ready: skip it rather than hold up the results, and load one for next time
+    preloadMidtermInterstitial();
+    resolve(false);
   });
 }
 
@@ -327,7 +268,7 @@ export function showMidtermInterstitial(): Promise<boolean> {
  * Preload a Rewarded Ad so hints and continue rewards display immediately when requested.
  */
 export function preloadRewardedAd(): void {
-  if (isPreloadingRewarded || preloadedRewarded) {
+  if (!isInitialized || !adsAllowed || isPreloadingRewarded || preloadedRewarded) {
     return;
   }
   const ads = getNativeAdMob();
@@ -375,7 +316,7 @@ export function preloadRewardedAd(): void {
 export function showDailyChallengeRewardedAd(onReward: () => void): Promise<boolean> {
   return new Promise((resolve) => {
     const ads = getNativeAdMob();
-    if (!ads) {
+    if (!ads || !adsAllowed) {
       resolve(false);
       return;
     }
@@ -496,7 +437,10 @@ export async function showPrivacyOptionsForm(): Promise<boolean> {
     return false;
   }
   try {
-    await ads.AdsConsent.showPrivacyOptionsForm();
+    const consent = await ads.AdsConsent.showPrivacyOptionsForm();
+    if (typeof consent?.canRequestAds === "boolean") {
+      adsAllowed = consent.canRequestAds;
+    }
     return true;
   } catch (err) {
     console.log("[AdMob] Privacy options form error:", err);

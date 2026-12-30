@@ -13,6 +13,7 @@ import { createQuestion, scoreAnswer } from "@/src/game/engine";
 import { playSound } from "@/src/game/sounds";
 import { AgeGroupId, GameResult, LocalProfile, Question, QuestionAttempt } from "@/src/game/types";
 import { saveAttempts } from "@/src/game/storage";
+import { getPlayerId } from "@/src/game/playerId";
 import { aiCoachApi } from "@/src/api/aiCoach";
 import { IconButton } from "@/src/components/ui";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -88,7 +89,7 @@ export function Game({ age, profile, onFinish, onBack }: { age: AgeGroupId; prof
     if (sessionAttempts.current.length > 0) {
       saveAttempts(sessionAttempts.current).catch(() => {});
       aiCoachApi.recordAttempts(
-        profile.playerName || "player_local",
+        getPlayerId(),
         sessionAttempts.current,
         "classic",
         profile.playerName || "Player"
