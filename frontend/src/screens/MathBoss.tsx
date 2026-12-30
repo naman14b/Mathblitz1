@@ -207,13 +207,15 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
       if (questionIndex + 1 < (challenge?.questions.length || 20)) {
         setQuestionIndex((i) => i + 1);
       } else {
-        finishBattle(isRight ? score + 1 : score, 20);
+        finishBattleRef.current(isRight ? score + 1 : score, 20);
       }
     }, 300);
     timeoutsRef.current.push(tid);
   };
 
   const finishBattle = async (finalCorrect: number, totalAnswered: number) => {
+    // Time can run out just after the last answer, and only the first ending counts
+    if (phase !== "battle") return;
     const total = challenge?.questions.length || 20;
     const won = finalCorrect >= Math.ceil(total * 0.55); // 11 out of 20 to win
 

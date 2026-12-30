@@ -121,13 +121,16 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
   const hasWon = gameStatus === "won";
   const leave = hasWon ? claimWin : onBack;
 
+  // Time can run out just after the last answer, and only the first ending counts
   const handleWin = () => {
+    if (gameStatus !== "playing") return;
     setGameStatus("won");
     saveAnswersForCoach();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   };
 
   const handleLoss = () => {
+    if (gameStatus !== "playing") return;
     setGameStatus("lost");
     saveAnswersForCoach();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
@@ -212,7 +215,7 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
       // Check win condition (Target score reached -> boy escapes)
       if (nextScore >= TARGET_WIN_SCORE) {
         scheduleTimeout(() => {
-          handleWin();
+          handleWinRef.current();
         }, 300);
         return;
       }
@@ -240,7 +243,7 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
       // If player gets 4 questions wrong -> Loss
       if (nextWrong >= MAX_WRONG_ALLOWED) {
         scheduleTimeout(() => {
-          handleLoss();
+          handleLossRef.current();
         }, 300);
         return;
       }

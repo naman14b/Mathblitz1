@@ -132,7 +132,8 @@ export function SudokuGame({
         preloadRewardedAd();
     }, []);
 
-    const isTimerRunning = secondsLeft > 0 && !hasWon;
+    // An ad for a hint pauses the game, so it costs no time and the board can't change under it
+    const isTimerRunning = secondsLeft > 0 && !hasWon && !isWatchingAd;
 
     useEffect(() => {
         if (!isTimerRunning) return;
@@ -199,11 +200,12 @@ export function SudokuGame({
     const starsEarned = getPuzzleStars(mistakes, hintsUsed);
 
     const handleNumberPress = (number: number) => {
-        if (!selected || secondsLeft === 0 || hasWon) return;
+        if (!selected || secondsLeft === 0 || hasWon || isWatchingAd) return;
 
         const [row, column] = selected;
 
-        if (puzzle.puzzle[row][column] !== 0) return;
+        // Already filled in, by the puzzle, the player or a hint
+        if (grid[row][column] !== 0) return;
 
         if (puzzle.solution[row][column] !== number) {
             setMistakes((current) => current + 1);
