@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Platform, Text, View, useColorScheme, useWindowDimensions } from "react-native";
+import { ActivityIndicator, AppState, Platform, Text, View, useColorScheme, useWindowDimensions } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AgeSelection } from "@/src/screens/AgeSelection";
@@ -32,12 +32,14 @@ import { loadProfile, resetProfile, saveProfile } from "@/src/game/storage";
 import { loadJourneyState, resetJourneyState, submitSpeedGateResult, syncPendingJourneySubmissions } from "@/src/game/journey/storage";
 import { AchievementContext } from "@/src/game/achievements";
 import { getPuzzleStars, markPlayedToday, withNewBadges } from "@/src/game/progress";
+import { openDailyGift } from "@/src/game/dailyGift";
+import { requestReminderPermission, syncReminders } from "@/src/services/reminders";
 import { MathBossScreen } from "@/src/screens/MathBoss";
 import { AICoachScreen } from "@/src/screens/AICoachScreen";
 import { JourneyMapScreen } from "@/src/screens/JourneyMapScreen";
 import { JourneyPlayScreen } from "@/src/screens/JourneyPlayScreen";
 import { BottomNavBar, NavTab } from "@/src/components/BottomNavBar";
-import { AgeGroupId, AchievementId, ACHIEVEMENTS, AppSettings, AvatarId, AVATARS, DEFAULT_PROFILE, GameResult, LocalProfile, PremiumBadgeId, PREMIUM_BADGES, ThemeId, ThemeMode } from "@/src/game/types";
+import { AgeGroupId, AchievementId, ACHIEVEMENTS, AppSettings, AvatarId, AVATARS, DEFAULT_PROFILE, GameResult, LocalProfile, PremiumBadgeId, PREMIUM_BADGES, ThemeId, ThemeMode, THEMES } from "@/src/game/types";
 import { ThemeContext, getThemeColors, isNightTime, makeStyles, useTheme } from "@/src/theme";
 import { SurrealBackground } from "@/src/components/SurrealBackground";
 import { initAdMob, updateAdMobAudienceForAge } from "@/src/services/adMobService";
@@ -547,7 +549,7 @@ export default function Index() {
 
   const openLeaderboards = () => setScreen("leaderboards");
   const updateSettings = async (settings: AppSettings) => { const next = { ...profile, settings }; setProfile(next); await saveProfile(next); };
-  const reset = async () => { await Promise.all([resetProfile(), resetJourneyState()]); setProfile(DEFAULT_PROFILE); setResult(null); setScreen("name"); };
+  const reset = async () => { await Promise.all([resetProfile(), resetJourneyState(), syncReminders(null, false)]); setProfile(DEFAULT_PROFILE); setResult(null); setScreen("name"); };
   const openChallenge = (tier: ChallengeTier, rapid: boolean = false) => { setChallengeTier(tier); setChallengeRapidFire(rapid); setScreen("challenge"); };
 
   // ── Badge & Achievement handlers (Max 2 badges equipped at a time) ─────────
@@ -608,18 +610,54 @@ export default function Index() {
     await saveProfile(next);
   };
 
-  const purchaseTheme = async (id: ThemeId, utr?: string) => {
-    const already = profile.purchasedThemes ?? [];
-    const payments = profile.verifiedPayments ?? [];
+  const unlockTheme = async (id: ThemeId) => {
+    const price = THEMES.find((theme) => theme.id === id)?.price;
+    if (price === undefined || profile.purchasedThemes.includes(id) || profile.tokens < price) return;
     const next = {
       ...profile,
-      purchasedThemes: already.includes(id) ? already : [...already, id],
+      tokens: profile.tokens - price,
+      purchasedThemes: [...profile.purchasedThemes, id],
       activeTheme: id,
-      verifiedPayments: utr ? [...payments, { itemId: id, utr, date: new Date().toISOString() }] : payments,
     };
     setProfile(next);
     await saveProfile(next);
   };
+
+  const openGift = () => {
+    setProfile((current) => {
+      const opened = openDailyGift(current);
+      if (opened === current) return current;
+      const next = withNewBadges(opened);
+      void saveProfile(next);
+      return next;
+    });
+  };
+
+  // ── Daily reminder ────────────────────────────────────────────────────────
+  const reminderHour = profile.settings.reminderHour ?? null;
+  const setReminder = async (hour: number | null): Promise<boolean> => {
+    if (hour !== null && !(await requestReminderPermission())) {
+      showAlert("Notifications are off", "To get a daily reminder, allow notifications for FunGanit in your phone's settings.");
+      return false;
+    }
+    setProfile((current) => {
+      const next = { ...current, settings: { ...current.settings, reminderHour: hour } };
+      void saveProfile(next);
+      return next;
+    });
+    return true;
+  };
+
+  // Plans the coming week again whenever the player returns, plays or changes the time
+  useEffect(() => {
+    if (!profile.hasOnboarded) return;
+    const sync = () => void syncReminders(reminderHour, profile.lastPlayedDate === localDateString());
+    sync();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") sync();
+    });
+    return () => subscription.remove();
+  }, [profile.hasOnboarded, profile.lastPlayedDate, reminderHour]);
 
   useBackHandler(() => {
     let target = BACK_TARGETS[screen];
@@ -699,7 +737,9 @@ export default function Index() {
         toggleEquipBadge={toggleEquipBadge}
         purchasePremiumBadge={purchasePremiumBadge}
         activateTheme={activateTheme}
-        purchaseTheme={purchaseTheme}
+        unlockTheme={unlockTheme}
+        openGift={openGift}
+        setReminder={setReminder}
         saveName={saveName}
         changeAvatar={changeAvatar}
         chooseAge={chooseAge}
@@ -751,7 +791,9 @@ type AppShellProps = {
   toggleEquipBadge: (id: string) => Promise<boolean>;
   purchasePremiumBadge: (id: PremiumBadgeId, utr?: string) => Promise<void>;
   activateTheme: (id: ThemeId) => Promise<void>;
-  purchaseTheme: (id: ThemeId, utr?: string) => Promise<void>;
+  unlockTheme: (id: ThemeId) => Promise<void>;
+  openGift: () => void;
+  setReminder: (hour: number | null) => Promise<boolean>;
   saveName: (name: string, avatar: AvatarId) => Promise<void>;
   changeAvatar: (avatar: AvatarId) => Promise<void>;
   chooseAge: (age: AgeGroupId) => Promise<void>;
@@ -771,7 +813,7 @@ function AppShell({
   startGame, finishGame, finishChallenge, finishDailyChallenge, openDailyChallenge, openLeaderboards,
   isDailyRewardClaimed, grantBonusTokens,
   updateSettings, reset, openChallenge,
-  equipAchievementBadge, equipPremiumBadge, toggleEquipBadge, purchasePremiumBadge, activateTheme, purchaseTheme,
+  equipAchievementBadge, equipPremiumBadge, toggleEquipBadge, purchasePremiumBadge, activateTheme, unlockTheme, openGift, setReminder,
   processWinAndNavigate, saveAndNavigate, onMathBossComplete, onMathBossLeave, changeAvatar, setChallengeRapidFire,
 }: AppShellProps) {
   const { isNight } = useTheme();
@@ -832,6 +874,8 @@ function AppShell({
         <HubTab isActive={screen === "home"}>
           <Home
             profile={profile}
+            onOpenGift={openGift}
+            onSetReminder={setReminder}
             isActive={screen === "home"}
             onPlay={() => startGame()}
             onJourney={() => setScreen("journey-map")}
@@ -1215,6 +1259,7 @@ function AppShell({
         <Settings
           profile={profile}
           onSave={updateSettings}
+          onSetReminder={setReminder}
           onBack={() => setScreen("home")}
           onAge={() => setScreen("age")}
           onReset={reset}
@@ -1233,7 +1278,7 @@ function AppShell({
           profile={profile}
           onBack={() => setScreen("home")}
           onActivateTheme={activateTheme}
-          onPurchaseTheme={purchaseTheme}
+          onUnlockTheme={unlockTheme}
         />
       );
     }

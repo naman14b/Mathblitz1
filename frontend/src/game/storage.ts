@@ -33,6 +33,7 @@ export function migrateProfile(raw: unknown): LocalProfile {
       sound: saved.settings?.sound ?? DEFAULT_PROFILE.settings.sound,
       vibration: saved.settings?.vibration ?? DEFAULT_PROFILE.settings.vibration,
       themeMode: (saved.settings as any)?.themeMode ?? DEFAULT_PROFILE.settings?.themeMode ?? "auto",
+      reminderHour: typeof saved.settings?.reminderHour === "number" ? saved.settings.reminderHour : null,
     },
     tokens: typeof saved.tokens === "number" ? Math.max(0, saved.tokens) : 0,
     speedClaims: saved.speedClaims && typeof saved.speedClaims === "object" ? { ...saved.speedClaims } : {},
@@ -49,6 +50,10 @@ export function migrateProfile(raw: unknown): LocalProfile {
     dailyChallengeDate: typeof saved.dailyChallengeDate === "string" ? saved.dailyChallengeDate : null,
     dailyChallengeScore: typeof saved.dailyChallengeScore === "number" ? Math.max(0, saved.dailyChallengeScore) : 0,
     dailyChallengeCompleted: Boolean(saved.dailyChallengeCompleted),
+    dailyGift: {
+      opened: Math.max(0, Number(saved.dailyGift?.opened) || 0),
+      lastDate: typeof saved.dailyGift?.lastDate === "string" ? saved.dailyGift.lastDate : null,
+    },
     // Achievements
     earnedAchievements: saved.earnedAchievements && typeof saved.earnedAchievements === "object" ? { ...saved.earnedAchievements } as any : {},
     equippedAchievementBadge: (saved.equippedAchievementBadge as any) ?? null,

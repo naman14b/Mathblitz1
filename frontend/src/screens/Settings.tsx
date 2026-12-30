@@ -14,6 +14,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { AGE_GROUPS, AppSettings, AvatarId, AVATARS, LocalProfile } from "@/src/game/types";
 import { IconButton, PrimaryButton, ScreenTitle, SoftButton } from "@/src/components/ui";
+import { DEFAULT_REMINDER_HOUR, FIRST_REMINDER_HOUR, formatHour, LAST_REMINDER_HOUR } from "@/src/game/reminderPlan";
+import { REMINDERS_AVAILABLE } from "@/src/services/reminders";
 import { showAlert } from "@/src/utils/alert";
 import { makeStyles, useTheme } from "@/src/theme";
 import { showPrivacyOptionsForm } from "@/src/services/adMobService";
@@ -21,18 +23,20 @@ import { showPrivacyOptionsForm } from "@/src/services/adMobService";
 type SettingsProps = {
   profile: LocalProfile;
   onSave: (settings: AppSettings) => void;
+  onSetReminder: (hour: number | null) => Promise<boolean>;
   onBack: () => void;
   onAge: () => void;
   onReset: () => void;
   onChangeAvatar: (avatar: AvatarId) => Promise<void>;
 };
 
-export function Settings({ profile, onSave, onBack, onAge, onReset, onChangeAvatar }: SettingsProps) {
+export function Settings({ profile, onSave, onSetReminder, onBack, onAge, onReset, onChangeAvatar }: SettingsProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
   const age = AGE_GROUPS.find((item) => item.id === profile.ageGroup);
-  const toggle = (key: keyof AppSettings) => onSave({ ...profile.settings, [key]: !profile.settings[key] });
+  const reminderHour = profile.settings.reminderHour ?? null;
+  const toggle = (key: "sound" | "vibration") => onSave({ ...profile.settings, [key]: !profile.settings[key] });
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const currentAvatar = AVATARS.find((a) => a.id === profile.avatar);
@@ -59,6 +63,25 @@ export function Settings({ profile, onSave, onBack, onAge, onReset, onChangeAvat
           <SettingRow icon="volume-high-outline" title="Sound effects" subtitle="Feedback for answers and combos" value={profile.settings.sound} onPress={() => toggle("sound")} />
           <View style={styles.divider} />
           <SettingRow icon="phone-portrait-outline" title="Vibration" subtitle="Haptic feedback on every answer" value={profile.settings.vibration} onPress={() => toggle("vibration")} />
+          {REMINDERS_AVAILABLE && (
+            <>
+              <View style={styles.divider} />
+              <SettingRow
+                icon="notifications-outline"
+                title="Daily reminder"
+                subtitle={reminderHour === null ? "One nudge a day, only if you haven't played" : `Every day at ${formatHour(reminderHour)}, unless you've played`}
+                value={reminderHour !== null}
+                onPress={() => void onSetReminder(reminderHour === null ? DEFAULT_REMINDER_HOUR : null)}
+              />
+              {reminderHour !== null && (
+                <View style={styles.reminderTime}>
+                  <IconButton name="remove" label="Earlier" onPress={() => void onSetReminder(Math.max(FIRST_REMINDER_HOUR, reminderHour - 1))} />
+                  <Text testID="settings-reminder-time" style={styles.reminderHour}>{formatHour(reminderHour)}</Text>
+                  <IconButton name="add" label="Later" onPress={() => void onSetReminder(Math.min(LAST_REMINDER_HOUR, reminderHour + 1))} />
+                </View>
+              )}
+            </>
+          )}
         </View>
 
         <Text style={styles.section}>APPEARANCE & WALLPAPER</Text>
@@ -453,7 +476,7 @@ function SettingRow({ icon, title, subtitle, value, onPress }: { icon: keyof typ
   const { colors } = useTheme();
   const styles = useStyles();
   return (
-    <Pressable testID={title === "Sound effects" ? "settings-sound" : "settings-vibration"} onPress={onPress} style={styles.settingRow}>
+    <Pressable testID={title === "Sound effects" ? "settings-sound" : title === "Vibration" ? "settings-vibration" : "settings-reminder"} onPress={onPress} style={styles.settingRow}>
       <Ionicons name={icon} size={21} color={colors.brandPrimary} />
       <View style={styles.settingCopy}>
         <Text style={styles.optionTitle}>{title}</Text>
@@ -474,6 +497,8 @@ const useStyles = makeStyles((colors) => ({
   header: { marginTop: 34, marginBottom: 28 },
   section: { color: colors.muted, fontSize: 11, fontWeight: "900", letterSpacing: 1.4, marginBottom: 10, marginTop: 5 },
   card: { backgroundColor: colors.surfaceSecondary, borderRadius: 20, paddingHorizontal: 16 },
+  reminderTime: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 18, paddingBottom: 14 },
+  reminderHour: { minWidth: 72, textAlign: "center", color: colors.onSurface, fontSize: 18, fontWeight: "900" },
   settingRow: { minHeight: 74, flexDirection: "row", alignItems: "center", gap: 13 },
   settingCopy: { flex: 1, gap: 4 },
   optionTitle: { color: colors.onSurface, fontSize: 15, fontWeight: "800" },

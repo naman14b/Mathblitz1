@@ -17,6 +17,7 @@ import { BrandMark, IconButton, ScreenTitle, SoftButton, StatTile } from "@/src/
 import { makeStyles, useTheme } from "@/src/theme";
 import { getCurrentStreak, getStreakMilestone } from "@/src/game/progress";
 import { AdBanner } from "@/src/components/AdBanner";
+import { DailyGiftCard } from "@/src/components/DailyGiftCard";
 import { ProactiveCoachCard } from "@/src/components/ProactiveCoachCard";
 import { localDateString } from "@/src/utils/dates";
 import { getPlayerId } from "@/src/game/playerId";
@@ -24,6 +25,8 @@ import { aiCoachApi } from "@/src/api/aiCoach";
 
 type HomeProps = {
   profile: LocalProfile;
+  onOpenGift: () => void;
+  onSetReminder: (hour: number) => Promise<boolean>;
   isActive?: boolean;
   onPlay: () => void;
   onJourney?: () => void;
@@ -186,6 +189,8 @@ const AnimatedStatTile = memo(function AnimatedStatTile({
 export function Home({
   profile,
   isActive = true,
+  onOpenGift,
+  onSetReminder,
   onPlay,
   onJourney,
   onSettings,
@@ -393,6 +398,8 @@ export function Home({
             onDismiss={() => setCoachInsight({ has_insight: false })}
           />
         ) : null}
+
+        <DailyGiftCard profile={profile} isActive={isActive} onOpenGift={onOpenGift} onSetReminder={onSetReminder} />
 
         {/* Streak System Card with 3-Day & 7-Day Interactive Challenges */}
         <View style={[styles.streakCard, isNight ? styles.streakCardNight : styles.streakCardDay]}>

@@ -26,7 +26,8 @@ const SECTIONS: Section[] = [
       "Rewards for a given age group can only be claimed once per day — replays after that give no tokens.",
       "Winning the 3-day streak challenge grants +20 tokens.",
       "Winning the 7-day streak challenge grants +30 tokens.",
-      "Spend tokens to unlock more Sudoku games and Maths Puzzles.",
+      "Open a daily gift on Home for +3 to +25 tokens.",
+      "Spend tokens to unlock more Sudoku games, Maths Puzzles and themes.",
     ],
   },
   {

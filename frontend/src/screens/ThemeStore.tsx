@@ -15,10 +15,10 @@ type ThemeStoreProps = {
   profile: LocalProfile;
   onBack: () => void;
   onActivateTheme: (id: ThemeId) => void;
-  onPurchaseTheme?: (id: ThemeId, utr?: string) => void;
+  onUnlockTheme: (id: ThemeId) => void;
 };
 
-export function ThemeStore({ profile, onBack, onActivateTheme }: ThemeStoreProps) {
+export function ThemeStore({ profile, onBack, onActivateTheme, onUnlockTheme }: ThemeStoreProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -64,7 +64,7 @@ export function ThemeStore({ profile, onBack, onActivateTheme }: ThemeStoreProps
             </View>
           ) : (
             <View style={[styles.pill, { backgroundColor: colors.surfaceTertiary }]}>
-              <Text style={[styles.pillText, { color: colors.muted }]}>Locked</Text>
+              <Text style={[styles.pillText, { color: colors.muted }]}>🔒 {theme.price}</Text>
             </View>
           )}
         </View>
@@ -81,7 +81,7 @@ export function ThemeStore({ profile, onBack, onActivateTheme }: ThemeStoreProps
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.title}>Theme Store</Text>
-          <Text style={styles.subtitle}>Personalise your FunGanit experience</Text>
+          <Text style={styles.subtitle}>You have {profile.tokens} tokens</Text>
         </View>
         <View style={[styles.iconBadge, { backgroundColor: colors.brandPrimary }]}>
           <Text style={styles.iconBadgeText}>🎨</Text>
@@ -104,6 +104,7 @@ export function ThemeStore({ profile, onBack, onActivateTheme }: ThemeStoreProps
             {selectedTheme && (() => {
               const isOwned = selectedTheme.price === 0 || purchased.includes(selectedTheme.id);
               const isActive = active === selectedTheme.id;
+              const missing = selectedTheme.price - profile.tokens;
               return (
                 <>
                   <View style={[styles.previewSwatch, { backgroundColor: selectedTheme.accentColor }]}>
@@ -125,9 +126,24 @@ export function ThemeStore({ profile, onBack, onActivateTheme }: ThemeStoreProps
                     >
                       <Text style={styles.modalBtnText}>{isActive ? "✓ Currently Active" : "Apply Theme"}</Text>
                     </Pressable>
+                  ) : missing <= 0 ? (
+                    <>
+                      <Text style={styles.modalNote}>You have {profile.tokens} tokens.</Text>
+                      <Pressable
+                        testID="theme-unlock"
+                        accessibilityRole="button"
+                        style={[styles.modalBtn, { backgroundColor: colors.brandPrimary }]}
+                        onPress={() => {
+                          onUnlockTheme(selectedTheme.id);
+                          setSelectedTheme(null);
+                        }}
+                      >
+                        <Text style={[styles.modalBtnText, { color: colors.onBrandPrimary }]}>Unlock for {selectedTheme.price} tokens</Text>
+                      </Pressable>
+                    </>
                   ) : (
                     <View style={[styles.lockedPill, { backgroundColor: colors.surfaceSecondary }]}>
-                      <Text style={[styles.lockedPillText, { color: colors.muted }]}>🔒 Available in future update</Text>
+                      <Text style={[styles.lockedPillText, { color: colors.muted }]}>🔒 {selectedTheme.price} tokens · you need {missing} more</Text>
                     </View>
                   )}
                   <Pressable style={styles.modalClose} onPress={() => setSelectedTheme(null)}>
@@ -173,6 +189,7 @@ const useStyles = makeStyles((colors) => ({
   previewSwatch: { width: 80, height: 80, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   previewEmoji: { fontSize: 36 },
   modalTitle: { color: colors.onSurface, fontSize: 22, fontWeight: "900" },
+  modalNote: { color: colors.muted, fontSize: 14, fontWeight: "700" },
   festivalTag: { borderRadius: 99, paddingHorizontal: 12, paddingVertical: 4 },
   festivalTagText: { color: "#FFFFFF", fontSize: 11, fontWeight: "900" },
   modalBtn: { width: "100%", paddingVertical: 15, borderRadius: 16, alignItems: "center", marginTop: 8 },
