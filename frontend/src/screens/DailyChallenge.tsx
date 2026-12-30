@@ -10,7 +10,6 @@ import Animated, {
 } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
-import { DailyChallengeVideo, AnimationState } from "@/src/components/DailyChallengeVideo";
 
 type Props = {
   onComplete: (score: number) => void;
@@ -69,8 +68,7 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
   const [score, setScore] = useState(0);
   const [wrongCount, setWrongCount] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(DURATION_SECONDS);
-  const [gameStatus, setGameStatus] = useState<"playing" | "cinematic_win" | "cinematic_loss" | "won" | "lost">("playing");
-  const [animationState, setAnimationState] = useState<AnimationState>("chase");
+  const [gameStatus, setGameStatus] = useState<"playing" | "won" | "lost">("playing");
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean | null>(null);
 
@@ -104,31 +102,17 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
     hasClaimedRef.current = true;
     onComplete(score);
   };
-  const hasWon = gameStatus === "cinematic_win" || gameStatus === "won";
+  const hasWon = gameStatus === "won";
   const leave = hasWon ? claimWin : onBack;
 
   const handleWin = () => {
-    // 1. Immediately hide questions & answers, switch video to Win (Boy jumping to other side of path)
-    setGameStatus("cinematic_win");
-    setAnimationState("win");
+    setGameStatus("won");
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-
-    // 2. Play 5.2s of the full-screen cinematic video before revealing victory results
-    scheduleTimeout(() => {
-      setGameStatus("won");
-    }, 5200);
   };
 
-  const handleLoss = (_reason?: string, _finalScore: number = score) => {
-    // 1. Immediately hide questions & answers, switch video to Jail (Snake directing boy into jail)
-    setGameStatus("cinematic_loss");
-    setAnimationState("jail");
+  const handleLoss = () => {
+    setGameStatus("lost");
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-
-    // 2. Play 5.2s of the full-screen cinematic video before revealing jail results
-    scheduleTimeout(() => {
-      setGameStatus("lost");
-    }, 5200);
   };
 
   const scoreRef = useRef(score);
@@ -156,7 +140,7 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
           if (scoreRef.current >= 5) {
             handleWinRef.current();
           } else {
-            handleLossRef.current("Time's up! You couldn't outrun the snake.", scoreRef.current);
+            handleLossRef.current();
           }
           return 0;
         }
@@ -222,10 +206,10 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
         withTiming(0, { duration: 60 })
       );
 
-      // If player gets 4 questions wrong -> Loss & Jail animation!
+      // If player gets 4 questions wrong -> Loss
       if (nextWrong >= MAX_WRONG_ALLOWED) {
         scheduleTimeout(() => {
-          handleLoss("You got 4 questions wrong! The snake captured you.", score);
+          handleLoss();
         }, 300);
         return;
       }
@@ -251,8 +235,6 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
 
   return (
     <View style={styles.root}>
-      {/* Dynamic Animated Video Background: Chase, Win, or Jail */}
-      <DailyChallengeVideo state={animationState} />
       <GameBackGuard onLeave={onBack} onBackWhenOver={gameStatus === "playing" ? undefined : leave} />
 
       <Animated.View style={[styles.container, shakeAnimatedStyle]}>
@@ -400,25 +382,7 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
           </View>
         )}
 
-        {/* Cinematic Win View: Questions disappear, video of boy jumping across path plays full screen */}
-        {gameStatus === "cinematic_win" && (
-          <View style={styles.cinematicBannerContainer}>
-            <View style={styles.cinematicBadgeWin}>
-              <Text style={styles.cinematicBadgeText}>🏃‍♂️ Jumping across the path to safety...</Text>
-            </View>
-          </View>
-        )}
-
-        {/* Cinematic Loss View: Questions disappear, video of snake chasing boy into jail plays full screen */}
-        {gameStatus === "cinematic_loss" && (
-          <View style={styles.cinematicBannerContainer}>
-            <View style={styles.cinematicBadgeLoss}>
-              <Text style={styles.cinematicBadgeText}>🐍 Directed into the jail cell...</Text>
-            </View>
-          </View>
-        )}
-
-        {/* Win Screen Overlay (revealed after cinematic video) */}
+        {/* Win Screen Overlay */}
         {gameStatus === "won" && (
           <View style={styles.resultContainer}>
             <View style={styles.resultCardWin}>
@@ -427,9 +391,9 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
               </View>
 
               <Text style={styles.resultBadgeWin}>VICTORY!</Text>
-              <Text style={styles.resultTitle}>You Tricked the Snake!</Text>
+              <Text style={styles.resultTitle}>Challenge Complete!</Text>
               <Text style={styles.resultDesc}>
-                You crossed the bridge safely and escaped into safety!
+                Great speed! You beat today&apos;s challenge.
               </Text>
 
               <View style={styles.resultScoreBox}>
@@ -457,15 +421,15 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
           <View style={styles.resultContainer}>
             <View style={styles.resultCardLoss}>
               <View style={styles.resultIconOrbLoss}>
-                <Text style={styles.resultEmoji}>⛓️</Text>
+                <Text style={styles.resultEmoji}>⏱️</Text>
               </View>
 
-              <Text style={styles.resultBadgeLoss}>CAPTURED!</Text>
-              <Text style={styles.resultTitle}>Trapped in Jail!</Text>
+              <Text style={styles.resultBadgeLoss}>SO CLOSE!</Text>
+              <Text style={styles.resultTitle}>Not This Time</Text>
               <Text style={styles.resultDesc}>
                 {wrongCount >= MAX_WRONG_ALLOWED
-                  ? "You got 4 questions wrong and the snake caught up with you."
-                  : "Time ran out before you could escape the canyon."}
+                  ? "You got 4 questions wrong. Give it another go!"
+                  : "Time ran out before you reached the target."}
               </Text>
 
               <View style={styles.resultScoreBox}>
@@ -481,7 +445,6 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
                     setWrongCount(0);
                     setSecondsLeft(DURATION_SECONDS);
                     setGameStatus("playing");
-                    setAnimationState("chase");
                     setSelectedOption(null);
                     setIsAnswerCorrect(null);
                     setQuestion(createQuestion());
@@ -572,46 +535,6 @@ const styles = StyleSheet.create({
     color: "#FDE68A",
     fontSize: 15,
     fontWeight: "900",
-  },
-
-  cinematicBannerContainer: {
-    flex: 1,
-    justifyContent: "flex-end",
-    alignItems: "center",
-    paddingBottom: 40,
-    zIndex: 20,
-  },
-  cinematicBadgeWin: {
-    backgroundColor: "rgba(16, 185, 129, 0.92)",
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 99,
-    borderWidth: 1.5,
-    borderColor: "#A7F3D0",
-    shadowColor: "#10B981",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  cinematicBadgeLoss: {
-    backgroundColor: "rgba(239, 68, 68, 0.92)",
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 99,
-    borderWidth: 1.5,
-    borderColor: "#FECACA",
-    shadowColor: "#EF4444",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  cinematicBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "900",
-    letterSpacing: 0.3,
   },
 
   content: {
