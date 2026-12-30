@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useMemo, useState } from "react";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PrimaryButton, ScreenHeader, SoftButton } from "@/src/components/ui";
 import { getFriendResult, saveFriendResult } from "@/src/game/collectionStore";
@@ -13,14 +14,20 @@ import {
   FriendResult,
   newFriendGame,
 } from "@/src/game/friendChallenge";
+import { clearInvite, inviteLink, useInvite } from "@/src/game/friendInvite";
 import { playSound } from "@/src/game/sounds";
 import { AGE_GROUPS, LocalProfile } from "@/src/game/types";
 import { ChallengeGame } from "@/src/screens/ChallengeGame";
 import { makeStyles, useTheme } from "@/src/theme";
-import { shareText } from "@/src/utils/shareText";
+import { ShareApp, shareText } from "@/src/utils/shareText";
 import { useBackHandler } from "@/src/utils/useBackHandler";
 
-const APP_LINK = "https://play.google.com/store/apps/details?id=com.funganit.app";
+const SHARE_BUTTONS: { app: ShareApp; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { app: "whatsapp", label: "WhatsApp", icon: "logo-whatsapp" },
+  { app: "instagram", label: "Instagram", icon: "logo-instagram" },
+  { app: "sms", label: "SMS", icon: "chatbubble-ellipses-outline" },
+  { app: "more", label: "More", icon: "share-social-outline" },
+];
 
 type Round = { game: FriendGame; friend: FriendResult | null; mine: FriendResult | null };
 
@@ -36,16 +43,28 @@ export function FriendChallenge({ profile, onBack, onFinished }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   const [round, setRound] = useState<Round | null>(null);
-  const [text, setText] = useState("");
+  const invite = useInvite();
+  const [seenInvite, setSeenInvite] = useState(invite.id);
+  const [text, setText] = useState(invite.code);
   const [error, setError] = useState("");
   const [shareNote, setShareNote] = useState("");
 
   const game = round?.game;
   const questions = useMemo(() => (game ? friendQuestions(game) : []), [game]);
 
+  // A link that arrives while this screen is open. A game in progress carries on first.
+  if (invite.id !== seenInvite) {
+    setSeenInvite(invite.id);
+    if (invite.code) {
+      setText(invite.code);
+      setError("");
+      if (round?.mine) setRound(null);
+    }
+  }
+  useEffect(() => clearInvite, []);
+
   const leaveRound = () => {
     setRound(null);
-    setText("");
     setError("");
     setShareNote("");
   };
@@ -66,6 +85,8 @@ export function FriendChallenge({ profile, onBack, onFinished }: Props) {
     if (mine && mine.score === code.result.score && mine.seconds === code.result.seconds)
       return setError("This is your own code. Send it to a friend, then enter the code they send back.");
     setError("");
+    setText("");
+    setShareNote("");
     setRound({ game: code.game, friend: code.result, mine });
   };
 
@@ -94,11 +115,13 @@ export function FriendChallenge({ profile, onBack, onFinished }: Props) {
     const myCode = encodeFriendCode(round.game, mine);
     const lead = friend ? compareFriendResults(mine, friend) : 0;
     const title = !friend ? "Your challenge is ready!" : lead > 0 ? "You won! 🎉" : lead < 0 ? "Your friend won this time" : "It's a tie! 🤝";
-    const share = async () => {
+    const share = async (app: ShareApp) => {
       const outcome = await shareText(
-        `I got ${mine.score} out of ${FRIEND_QUESTIONS} in FunGanit. ${friend ? "See who won:" : "Can you beat me?"} Open Friend Challenge and enter this code: ${myCode}\n${APP_LINK}`,
+        `I got ${mine.score} out of ${FRIEND_QUESTIONS} in FunGanit. ${friend ? "See who won" : "Can you beat me? Play the same questions"}: ${inviteLink(myCode)}\nMy code is ${myCode}`,
+        app,
       );
-      setShareNote(outcome === "copied" ? "Copied. Paste it in a message to your friend." : "");
+      if (outcome === "copied") setShareNote(app === "instagram" ? "Copied. Choose your friend in Instagram and paste it." : "Copied. Paste it in a message to your friend.");
+      else setShareNote(outcome === "failed" ? "That didn't open. Try another way, or send the code yourself." : "");
     };
     return (
       <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -120,7 +143,21 @@ export function FriendChallenge({ profile, onBack, onFinished }: Props) {
                 ? "When your friend enters this code, they see both scores."
                 : "They play the same questions and send you a code back. Enter it here to see who won."}
             </Text>
-            <PrimaryButton testID="friend-share" icon="share-social-outline" onPress={share}>Share code</PrimaryButton>
+            <View style={styles.shareRow}>
+              {SHARE_BUTTONS.map(({ app, label, icon }) => (
+                <Pressable
+                  key={app}
+                  testID={`friend-share-${app}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Share with ${label}`}
+                  onPress={() => share(app)}
+                  style={({ pressed }) => [styles.shareButton, pressed && styles.sharePressed]}
+                >
+                  <Ionicons name={icon} size={26} color={colors.onBrandTertiary} />
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={styles.shareLabel}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
             {shareNote ? <Text style={[styles.sub, styles.center]}>{shareNote}</Text> : null}
           </View>
           <SoftButton testID="friend-done" onPress={leaveRound}>Done</SoftButton>
@@ -191,6 +228,10 @@ const useStyles = makeStyles((colors) => ({
   input: { minHeight: 56, borderRadius: 16, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface, color: colors.onSurface, fontSize: 22, fontWeight: "900", letterSpacing: 3, textAlign: "center" },
   error: { color: colors.error, fontSize: 13, fontWeight: "800" },
   code: { color: colors.brandPrimary, fontSize: 32, fontWeight: "900", letterSpacing: 3, textAlign: "center" },
+  shareRow: { flexDirection: "row", gap: 6 },
+  shareButton: { flex: 1, minHeight: 68, alignItems: "center", justifyContent: "center", gap: 5, borderRadius: 18, backgroundColor: colors.brandTertiary },
+  sharePressed: { opacity: 0.72 },
+  shareLabel: { color: colors.onBrandTertiary, fontSize: 10, fontWeight: "800" },
   scores: { flexDirection: "row", gap: 12 },
   score: { flex: 1, alignItems: "center", gap: 2, borderRadius: 18, paddingVertical: 14, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surfaceTertiary },
   scoreBest: { borderColor: colors.success },
