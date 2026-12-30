@@ -412,9 +412,9 @@ export default function Index() {
     };
   }, []);
 
-  // Cover a missed day as soon as the player is back on Home
+  // Cover a missed day as soon as the player is back, before anything counts today
   useEffect(() => {
-    if (screen !== "home") return;
+    if (!profile.hasOnboarded) return;
     let active = true;
     const coverMissedDay = () => {
       if (!active) return;
@@ -431,7 +431,7 @@ export default function Index() {
       active = false;
       subscription.remove();
     };
-  }, [screen, profile]);
+  }, [profile]);
 
   const saveName = async (name: string, avatar: AvatarId) => {
     const next = { ...profile, playerName: name, avatar };
