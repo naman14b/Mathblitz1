@@ -15,7 +15,8 @@ import Reanimated, {
 import { ChallengeQuestion, ChallengeTier } from "@/src/api/types";
 import { getChallengeQuestions, getRapidFireQuestions } from "@/src/game/challenges";
 import { playSound } from "@/src/game/sounds";
-import { LocalProfile } from "@/src/game/types";
+import { recordForCoach } from "@/src/game/coachRecording";
+import { LocalProfile, QuestionAttempt } from "@/src/game/types";
 import { IconButton, PrimaryButton, ScreenTitle } from "@/src/components/ui";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -47,6 +48,7 @@ export function ChallengeGame({
   const [feedback, setFeedback] = useState<"correct" | "wrong" | null>(null);
   const [comboCount, setComboCount] = useState(0);
   const stats = useRef({ correct: 0, total: 0 });
+  const attempts = useRef<QuestionAttempt[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pop = useRef(new Animated.Value(1)).current;
 
@@ -126,6 +128,7 @@ export function ChallengeGame({
     setSelected(null);
     setFeedback(null);
     if (index + 1 >= questions.length) {
+      recordForCoach(profile, attempts.current, rapidFire ? "rapid" : "challenge");
       const baseXp = stats.current.correct * xpMultiplier;
       const finalXp = Math.round(baseXp * rapidFireBonus);
       onFinish({ tier, correct: stats.current.correct, total: questions.length, xp: finalXp });
@@ -134,7 +137,7 @@ export function ChallengeGame({
     const next = index + 1;
     setIndex(next);
     startTimerFor(questions[next].time_limit_seconds);
-  }, [index, questions, tier, xpMultiplier, rapidFireBonus, onFinish, startTimerFor]);
+  }, [index, questions, tier, xpMultiplier, rapidFireBonus, onFinish, startTimerFor, profile, rapidFire]);
 
   // In rapid-fire, move on 1.2s after an answer or a timeout
   useEffect(() => {
@@ -148,6 +151,18 @@ export function ChallengeGame({
     stopTimer();
     const isCorrect = option === current.correct_answer;
     stats.current.total += 1;
+    attempts.current.push({
+      prompt: current.prompt,
+      player_answer: option,
+      correct_answer: current.correct_answer,
+      is_correct: isCorrect,
+      // The Coach works out the real topic from the prompt
+      topic: "mixed",
+      difficulty: tier === "7-day" ? 4 : 3,
+      response_time_ms: (current.time_limit_seconds - timeLeft) * 1000,
+      game_mode: rapidFire ? "rapid" : "challenge",
+      timestamp: new Date().toISOString(),
+    });
     if (isCorrect) {
       stats.current.correct += 1;
       setComboCount((c) => c + 1);

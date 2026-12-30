@@ -49,6 +49,8 @@ export function Results({
     ? result.tokens >= 0
       ? `+${result.tokens} tokens`
       : `${result.tokens} tokens`
+    : result.challenge && !result.challenge.passed
+    ? "No tokens · get 60% right to earn them"
     : "No tokens · daily limit reached";
 
   const titleText = useMemo(() => {

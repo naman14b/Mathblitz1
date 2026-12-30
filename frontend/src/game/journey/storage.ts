@@ -53,6 +53,11 @@ export const DEFAULT_JOURNEY_STATE: PlayerJourneyState = {
   },
 };
 
+// A deep copy, because play changes the nested objects
+function createDefaultJourneyState(): PlayerJourneyState {
+  return JSON.parse(JSON.stringify(DEFAULT_JOURNEY_STATE));
+}
+
 let inMemoryJourneyState: PlayerJourneyState | null = null;
 
 export function getCachedJourneyState(): PlayerJourneyState | null {
@@ -79,7 +84,7 @@ export async function loadJourneyState(): Promise<PlayerJourneyState> {
   try {
     const raw = await AsyncStorage.getItem(JOURNEY_STATE_STORAGE_KEY);
     if (!raw) {
-      const defaultState = { ...DEFAULT_JOURNEY_STATE };
+      const defaultState = createDefaultJourneyState();
       inMemoryJourneyState = defaultState;
       return defaultState;
     }
@@ -118,7 +123,7 @@ export async function loadJourneyState(): Promise<PlayerJourneyState> {
     inMemoryJourneyState = state;
     return state;
   } catch {
-    const defaultState = { ...DEFAULT_JOURNEY_STATE };
+    const defaultState = createDefaultJourneyState();
     inMemoryJourneyState = defaultState;
     return defaultState;
   }
@@ -128,6 +133,14 @@ export async function saveJourneyState(state: PlayerJourneyState): Promise<void>
   inMemoryJourneyState = state;
   try {
     await AsyncStorage.setItem(JOURNEY_STATE_STORAGE_KEY, JSON.stringify(state));
+  } catch {}
+}
+
+/** Clears all Kingdom progress on this device. */
+export async function resetJourneyState(): Promise<void> {
+  inMemoryJourneyState = null;
+  try {
+    await AsyncStorage.multiRemove([JOURNEY_STATE_STORAGE_KEY, JOURNEY_SYNC_QUEUE_KEY]);
   } catch {}
 }
 

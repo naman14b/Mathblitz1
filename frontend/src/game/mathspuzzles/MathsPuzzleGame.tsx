@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -9,11 +9,13 @@ import Animated, {
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { LocalProfile } from "@/src/game/types";
 import { MathsPuzzle, MathsGrid } from "./types";
 import { playSound } from "@/src/game/sounds";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
+import { showAlert } from "@/src/utils/alert";
 import { makeStyles, useTheme } from "@/src/theme";
 import { TokenFlyAnimation, TokenFlyRef } from "@/src/components/TokenFlyAnimation";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
@@ -24,7 +26,7 @@ type MathsPuzzleGameProps = {
     profile: LocalProfile;
     puzzle: MathsPuzzle;
     onBack: () => void;
-    onComplete: (level: number, mistakes: number, elapsedSeconds: number) => void;
+    onComplete: (level: number, mistakes: number, elapsedSeconds: number, playAgain: boolean) => void;
 };
 
 export function MathsPuzzleGame({
@@ -35,6 +37,7 @@ export function MathsPuzzleGame({
 }: MathsPuzzleGameProps) {
     const { colors, isNight } = useTheme();
     const styles = useStyles();
+    const insets = useSafeAreaInsets();
 
     const [grid, setGrid] = useState<MathsGrid>(() => {
         return puzzle.grid.map(row => row.map(cell => ({ ...cell })));
@@ -124,12 +127,15 @@ export function MathsPuzzleGame({
         }
     }, [isComplete, hasWon, puzzle.timeLimitSeconds, secondsLeft, profile.settings.sound, profile.settings.vibration]);
 
-    const handleClaimVictory = () => {
+    const saveWin = (playAgain: boolean) => {
         const currentElapsed = finalElapsed > 0 ? finalElapsed : Math.max(1, puzzle.timeLimitSeconds - secondsLeft);
-        onComplete(puzzle.level, mistakes, currentElapsed);
+        onComplete(puzzle.level, mistakes, currentElapsed, playAgain);
     };
 
+    const handleClaimVictory = () => saveWin(false);
+
     const handlePlayAgain = () => {
+        if (hasWon) saveWin(true);
         setGrid(puzzle.grid.map(row => row.map(cell => ({ ...cell }))));
         setBank([...puzzle.bank]);
         setSelectedCell(null);
@@ -160,7 +166,7 @@ export function MathsPuzzleGame({
                 scheduleTimeout(() => setPaceNotice(""), 1500);
             });
             if (!shown && !rewarded) {
-                Alert.alert(
+                showAlert(
                     "Ad Unavailable",
                     "No ad is ready right now. Please try again in a moment."
                 );
@@ -180,7 +186,7 @@ export function MathsPuzzleGame({
                 handleHint(true);
             });
             if (!shown && !rewarded) {
-                Alert.alert(
+                showAlert(
                     "Ad Unavailable",
                     "No ad is ready right now. Please try again in a moment."
                 );
@@ -190,6 +196,7 @@ export function MathsPuzzleGame({
         }
     };
 
+    const alreadyRewarded = Boolean(profile.completedMathsPuzzles?.[puzzle.level]);
     const starsEarned = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
 
     const handleBankPress = (bankIndex: number, value: string, event: any) => {
@@ -305,7 +312,7 @@ export function MathsPuzzleGame({
             <TokenFlyAnimation ref={tokenFlyRef} />
             <ComboDisplay combo={combo} />
 
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
                 <Pressable onPress={hasWon ? handleClaimVictory : onBack} style={styles.backButton}>
                     <Text style={styles.backText}>‹ Back</Text>
                 </Pressable>
@@ -381,7 +388,7 @@ export function MathsPuzzleGame({
                             </View>
                             <View style={styles.victoryStatCard}>
                                 <Text style={styles.victoryStatLabel}>🪙 Reward</Text>
-                                <Text style={styles.victoryStatVal}>+5 Tokens</Text>
+                                <Text style={styles.victoryStatVal}>{alreadyRewarded ? "Already earned" : "+5 Tokens"}</Text>
                             </View>
                         </View>
 
@@ -392,7 +399,7 @@ export function MathsPuzzleGame({
                                 style={[styles.endPrimaryBtn, { backgroundColor: "#FBBF24" }]}
                             >
                                 <Ionicons name="arrow-forward-circle" size={22} color="#0F172A" />
-                                <Text style={[styles.endPrimaryBtnText, { color: "#0F172A" }]}>Claim & Continue</Text>
+                                <Text style={[styles.endPrimaryBtnText, { color: "#0F172A" }]}>{alreadyRewarded ? "Continue" : "Claim & Continue"}</Text>
                             </Pressable>
 
                             <Pressable
@@ -448,7 +455,7 @@ export function MathsPuzzleGame({
                     </View>
                 </View>
             ) : (
-                <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+                <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 36 }]} showsVerticalScrollIndicator={false}>
                     <BlitzEnergyBar energy={blitzEnergy} isBlitzMode={isBlitzMode} />
                     
                     {/* Status Row: Hints & Mistakes */}

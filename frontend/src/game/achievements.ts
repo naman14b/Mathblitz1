@@ -5,6 +5,8 @@ export type AchievementContext = {
   sudokuCompleted?: boolean;
   challengeCompleted?: boolean;
   dailyChallengeCompleted?: boolean;
+  /** The score just sent is in the top 3 of a leaderboard. */
+  leaderboardTopThree?: boolean;
 };
 
 /**
@@ -56,7 +58,7 @@ export function checkAchievements(
   }
 
   // 🔥 Streak Warrior — 7-day streak
-  if (profile.streak >= 7) {
+  if (Math.max(profile.streak, profile.bestStreak) >= 7) {
     grant("streak-warrior");
   }
 
@@ -70,8 +72,10 @@ export function checkAchievements(
     grant("sharp-shooter");
   }
 
-  // 🏆 Grand Champion — cannot be auto-earned (requires leaderboard check)
-  // Grant manually when leaderboard submission confirms top 3
+  // 🏆 Grand Champion — top 3 on a leaderboard, checked after a score is sent
+  if (ctx.leaderboardTopThree) {
+    grant("grand-champion");
+  }
 
   return newlyEarned;
 }

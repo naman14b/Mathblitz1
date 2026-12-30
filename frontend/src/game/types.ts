@@ -65,6 +65,8 @@ export type GameResult = {
   tokensClaimed: boolean;
   /** Set when the Blitz was played as a Kingdom speed gate level. */
   speedGate?: { levelId: number; cleared: boolean; correctNeeded: number };
+  /** Set after a streak challenge, so that Play again can restart it. */
+  challenge?: { tier: "3-day" | "7-day"; rapidFire: boolean; passed: boolean };
 };
 
 export type ThemeMode = "auto" | "day" | "night";
@@ -153,6 +155,7 @@ export type LocalProfile = {
   personalBest: number;
   totalXp: number;
   streak: number;
+  bestStreak: number;
   streakMilestone: number; // current target milestone (3, 7, 15, 21, 24, 30)
   lastPlayedDate: string | null;
   settings: AppSettings;
@@ -214,6 +217,7 @@ export const DEFAULT_PROFILE: LocalProfile = {
   personalBest: 0,
   totalXp: 0,
   streak: 0,
+  bestStreak: 0,
   streakMilestone: 3,
   lastPlayedDate: null,
   settings: { sound: true, vibration: true, themeMode: "auto" },

@@ -15,6 +15,7 @@ import React, { memo, useEffect, useState } from "react";
 import { AGE_GROUPS, AVATARS, LocalProfile, ACHIEVEMENTS, PREMIUM_BADGES, STREAK_MILESTONES, CoachingInsight } from "@/src/game/types";
 import { BrandMark, IconButton, ScreenTitle, SoftButton, StatTile } from "@/src/components/ui";
 import { makeStyles, useTheme } from "@/src/theme";
+import { getCurrentStreak, getStreakMilestone } from "@/src/game/progress";
 import { AdBanner } from "@/src/components/AdBanner";
 import { ProactiveCoachCard } from "@/src/components/ProactiveCoachCard";
 import { localDateString } from "@/src/utils/dates";
@@ -199,21 +200,21 @@ export function Home({
 
   const today = localDateString();
   const age = AGE_GROUPS.find((item) => item.id === profile.ageGroup);
-  const days = Math.min(profile.streak, 7);
-  const daysTo3 = Math.max(0, 3 - profile.streak);
-  const daysTo7 = Math.max(0, 7 - profile.streak);
-  const unlocked3 = profile.streak >= 3;
-  const unlocked7 = profile.streak >= 7;
+  const streak = getCurrentStreak(profile);
+  const daysTo3 = Math.max(0, 3 - streak);
+  const daysTo7 = Math.max(0, 7 - streak);
+  const unlocked3 = streak >= 3;
+  const unlocked7 = streak >= 7;
   const is3ClaimedToday = profile.challengeClaims?.["3-day"] === today;
   const is7ClaimedToday = profile.challengeClaims?.["7-day"] === today;
   const dailyDone = profile.dailyChallengeDate === today && profile.dailyChallengeCompleted;
   const instagramUrl = "https://www.instagram.com/bansal_tutorials25?stkn=MWNxaWJlOXVpMzNhMQ==";
 
   // --- Streak Milestone Progression ---
-  const currentMilestone = profile.streakMilestone ?? 3;
-  const daysToMilestone = Math.max(0, currentMilestone - profile.streak);
-  const milestoneProgress = Math.min(1, profile.streak / currentMilestone);
-  const milestoneReached = profile.streak >= currentMilestone;
+  const currentMilestone = getStreakMilestone(streak);
+  const daysToMilestone = Math.max(0, currentMilestone - streak);
+  const milestoneProgress = Math.min(1, streak / currentMilestone);
+  const milestoneReached = streak >= currentMilestone;
   const isMaxMilestone = currentMilestone >= STREAK_MILESTONES[STREAK_MILESTONES.length - 1];
 
   // Milestone label  
@@ -390,7 +391,7 @@ export function Home({
             </Animated.View>
             <View style={styles.streakCopy}>
               <Text style={styles.streakTitle}>
-                {profile.streak > 0 ? `${profile.streak}-day streak` : "Start your streak"}
+                {streak > 0 ? `${streak}-day streak` : "Start your streak"}
               </Text>
               <Text testID="home-streak-countdown" style={styles.streakSub}>
                 {milestoneReached && isMaxMilestone
@@ -406,7 +407,7 @@ export function Home({
                   : `Next goal: ${currentMilestone}-day streak (${daysToMilestone}d remaining)`}
               </Text>
             </View>
-            <Text style={styles.streakCount}>{profile.streak}/{currentMilestone}</Text>
+            <Text style={styles.streakCount}>{streak}/{currentMilestone}</Text>
           </View>
 
           <View style={styles.progressTrack}>
@@ -421,7 +422,7 @@ export function Home({
               {milestoneLabel}
             </Text>
             <Text style={styles.streakFootText}>
-              {profile.streak}/{currentMilestone}
+              {streak}/{currentMilestone}
             </Text>
           </View>
 
@@ -704,7 +705,7 @@ export function Home({
           />
           <StatTile
             icon="flash"
-            value={String(profile.streak)}
+            value={String(Math.max(profile.bestStreak, streak))}
             label="Best streak"
             color={isNight ? "rgba(16, 185, 129, 0.15)" : "#ECFDF5"}
           />

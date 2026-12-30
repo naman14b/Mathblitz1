@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import * as Haptics from "expo-haptics";
+import * as Haptics from "@/src/utils/haptics";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -9,10 +9,14 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { elapsedMs, recordForCoach } from "@/src/game/coachRecording";
+import type { LocalProfile, QuestionAttempt } from "@/src/game/types";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { DailyChallengeVideo, AnimationState } from "@/src/components/DailyChallengeVideo";
 
 type Props = {
+  profile: LocalProfile;
   onComplete: (score: number) => void;
   onBack: () => void;
   /** True when today's tokens were already earned, so a replay pays nothing. */
@@ -63,7 +67,8 @@ function createOptions(answer: number): number[] {
   return Array.from(values).sort(() => Math.random() - 0.5);
 }
 
-export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Props) {
+export default function DailyChallenge({ profile, onComplete, onBack, rewardClaimed }: Props) {
+  const insets = useSafeAreaInsets();
   const [question, setQuestion] = useState<Question>(() => createQuestion());
   const [options, setOptions] = useState<number[]>([]);
   const [score, setScore] = useState(0);
@@ -93,7 +98,16 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
     };
   }, []);
 
+  // Answers for the Coach, saved when the round ends
+  const attemptsRef = useRef<QuestionAttempt[]>([]);
+  const questionStartedRef = useRef(0);
+  const saveAnswersForCoach = () => {
+    recordForCoach(profile, attemptsRef.current, "daily");
+    attemptsRef.current = [];
+  };
+
   useEffect(() => {
+    questionStartedRef.current = Date.now();
     setOptions(createOptions(question.answer));
   }, [question]);
 
@@ -111,6 +125,7 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
     // 1. Immediately hide questions & answers, switch video to Win (Boy jumping to other side of path)
     setGameStatus("cinematic_win");
     setAnimationState("win");
+    saveAnswersForCoach();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 
     // 2. Play 5.2s of the full-screen cinematic video before revealing victory results
@@ -123,6 +138,7 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
     // 1. Immediately hide questions & answers, switch video to Jail (Snake directing boy into jail)
     setGameStatus("cinematic_loss");
     setAnimationState("jail");
+    saveAnswersForCoach();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
 
     // 2. Play 5.2s of the full-screen cinematic video before revealing jail results
@@ -181,6 +197,18 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
     setSelectedOption(selected);
     const correct = selected === question.answer;
     setIsAnswerCorrect(correct);
+    attemptsRef.current.push({
+      prompt: `${question.a} ${question.operator} ${question.b} = ?`,
+      player_answer: String(selected),
+      correct_answer: String(question.answer),
+      is_correct: correct,
+      topic: "arithmetic",
+      subtopic: question.operator === "+" ? "addition" : "subtraction",
+      difficulty: 2,
+      response_time_ms: elapsedMs(questionStartedRef.current),
+      game_mode: "daily",
+      timestamp: new Date().toISOString(),
+    });
 
     if (correct) {
       const nextScore = score + 1;
@@ -255,7 +283,7 @@ export default function DailyChallenge({ onComplete, onBack, rewardClaimed }: Pr
       <DailyChallengeVideo state={animationState} />
       <GameBackGuard onLeave={onBack} onBackWhenOver={gameStatus === "playing" ? undefined : leave} />
 
-      <Animated.View style={[styles.container, shakeAnimatedStyle]}>
+      <Animated.View style={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }, shakeAnimatedStyle]}>
         {/* Top Navigation Bar matching Mockup */}
         <View style={styles.header}>
           <Pressable
@@ -515,8 +543,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: 18,
-    paddingTop: 46,
-    paddingBottom: 24,
     justifyContent: "space-between",
   },
 

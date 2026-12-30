@@ -11,7 +11,7 @@ import Animated, {
   withSpring,
   withDelay,
 } from "react-native-reanimated";
-import * as Haptics from "expo-haptics";
+import * as Haptics from "@/src/utils/haptics";
 import { JourneyAnswerRecord, JourneyQuestion, LevelResultData } from "../game/journey/types";
 import { getWorldForLevel, getLevelDef } from "../game/journey/worlds";
 import { playSound } from "@/src/game/sounds";

@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Platform, Text, View, useColorScheme, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Platform, Text, View, useColorScheme, useWindowDimensions } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AgeSelection } from "@/src/screens/AgeSelection";
 import { NameEntry } from "@/src/screens/NameEntry";
@@ -25,20 +26,23 @@ import { Leaderboards } from "@/src/screens/Leaderboards";
 import { ChallengeTier } from "@/src/api/types";
 import { leaderboardApi } from "@/src/api/admin";
 import { loadProfile, resetProfile, saveProfile } from "@/src/game/storage";
-import { loadJourneyState, submitSpeedGateResult } from "@/src/game/journey/storage";
-import { checkAchievements, applyAchievements } from "@/src/game/achievements";
+import { loadJourneyState, resetJourneyState, submitSpeedGateResult } from "@/src/game/journey/storage";
+import { AchievementContext } from "@/src/game/achievements";
+import { markPlayedToday, withNewBadges } from "@/src/game/progress";
 import { MathBossScreen } from "@/src/screens/MathBoss";
 import { AICoachScreen } from "@/src/screens/AICoachScreen";
 import { JourneyMapScreen } from "@/src/screens/JourneyMapScreen";
 import { JourneyPlayScreen } from "@/src/screens/JourneyPlayScreen";
 import { BottomNavBar, NavTab } from "@/src/components/BottomNavBar";
-import { AgeGroupId, AchievementId, ACHIEVEMENTS, AppSettings, AvatarId, AVATARS, DEFAULT_PROFILE, GameResult, LocalProfile, PremiumBadgeId, PREMIUM_BADGES, STREAK_MILESTONES, ThemeId, ThemeMode } from "@/src/game/types";
+import { AgeGroupId, AchievementId, ACHIEVEMENTS, AppSettings, AvatarId, AVATARS, DEFAULT_PROFILE, GameResult, LocalProfile, PremiumBadgeId, PREMIUM_BADGES, ThemeId, ThemeMode } from "@/src/game/types";
 import { ThemeContext, getThemeColors, isNightTime, makeStyles, useTheme } from "@/src/theme";
 import { SurrealBackground } from "@/src/components/SurrealBackground";
 import { initAdMob, updateAdMobAudienceForAge } from "@/src/services/adMobService";
-import { preloadSounds } from "@/src/game/sounds";
+import { preloadSounds, setSoundEnabled } from "@/src/game/sounds";
+import { setVibrationEnabled } from "@/src/utils/haptics";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
-import { localDateString, yesterdayDateString } from "@/src/utils/dates";
+import { localDateString } from "@/src/utils/dates";
+import { showAlert } from "@/src/utils/alert";
 import { useBackHandler } from "@/src/utils/useBackHandler";
 
 type Screen =
@@ -187,14 +191,19 @@ const GAME_SCREENS = new Set<Screen>([
   "journey-play",
 ]);
 
+// Dark in day mode too, so the phone's status bar needs light icons
+const DARK_SCREENS = new Set<Screen>(["daily-challenge", "journey-map", "journey-play"]);
+
 function PhoneScreenWrapper({
   children,
   isNight,
   paused = false,
+  darkScreen = false,
 }: {
   children: React.ReactNode;
   isNight: boolean;
   paused?: boolean;
+  darkScreen?: boolean;
 }) {
   const { width: windowWidth } = useWindowDimensions();
   const isWidescreen = Platform.OS === "web" && windowWidth > 640;
@@ -209,6 +218,7 @@ function PhoneScreenWrapper({
         overflow: "hidden",
       }}
     >
+      <StatusBar style={isNight || darkScreen ? "light" : "dark"} />
       <SurrealBackground paused={paused} />
       <View
         style={{
@@ -249,14 +259,11 @@ export default function Index() {
   const [pendingBossNextScreen, setPendingBossNextScreen] = useState<Screen>("home");
 
   // Helper to increment totalWins and trigger Math Boss every 10 wins
-  const processWinAndNavigate = async (baseProfile: LocalProfile, targetScreen: Screen) => {
+  const processWinAndNavigate = async (baseProfile: LocalProfile, targetScreen: Screen, ctx: AchievementContext = {}) => {
     const newTotalWins = (baseProfile.totalWins || 0) + 1;
     const isBossTrigger = newTotalWins > 0 && newTotalWins % 10 === 0;
 
-    const nextProfile = {
-      ...baseProfile,
-      totalWins: newTotalWins,
-    };
+    const nextProfile = withNewBadges({ ...baseProfile, totalWins: newTotalWins }, ctx);
 
     setProfile(nextProfile);
     await saveProfile(nextProfile);
@@ -267,6 +274,14 @@ export default function Index() {
     } else {
       setScreen(targetScreen);
     }
+  };
+
+  // Saves progress that doesn't count towards the next Math Boss
+  const saveAndNavigate = async (baseProfile: LocalProfile, targetScreen: Screen, ctx: AchievementContext = {}) => {
+    const next = withNewBadges(baseProfile, ctx);
+    setProfile(next);
+    await saveProfile(next);
+    setScreen(targetScreen);
   };
 
   const handleMathBossComplete = async (won: boolean, tokensChange: number) => {
@@ -281,10 +296,14 @@ export default function Index() {
       mathBossDefeated: nextDefeated,
     };
 
-    setProfile(next);
-    await saveProfile(next);
-    setScreen(pendingBossNextScreen);
+    await saveAndNavigate(next, pendingBossNextScreen, { challengeCompleted: won });
   };
+
+  // The sound and vibration helpers follow these settings on every screen
+  useEffect(() => {
+    setSoundEnabled(profile.settings.sound);
+    setVibrationEnabled(profile.settings.vibration);
+  }, [profile.settings.sound, profile.settings.vibration]);
 
   const systemColorScheme = useColorScheme();
   const themeMode: ThemeMode = profile.settings?.themeMode ?? "auto";
@@ -342,7 +361,8 @@ export default function Index() {
     let splashTimer: ReturnType<typeof setTimeout> | null = null;
     loadProfile().then((saved) => {
       if (!active) return;
-      setProfile({
+      // Older versions missed some badges, so catch up here
+      setProfile(withNewBadges({
         ...DEFAULT_PROFILE,
         ...saved,
         settings: {
@@ -365,7 +385,7 @@ export default function Index() {
         mathsPuzzleBestTime: saved.mathsPuzzleBestTime ?? {},
         streakMilestone: saved.streakMilestone ?? 3,
         avatar: saved.avatar,
-      });
+      }, { dailyChallengeCompleted: saved.dailyChallengeCompleted }));
       if (saved.ageGroup) {
         updateAdMobAudienceForAge(saved.ageGroup).catch(() => { });
       }
@@ -405,21 +425,25 @@ export default function Index() {
   };
   const startGame = async (gateLevel: number | null = null) => {
     setSpeedGateLevel(gateLevel);
-    const today = localDateString();
-    const previous = profile.lastPlayedDate;
-    const yesterday = yesterdayDateString();
-    // Older versions saved UTC dates, which can be a day ahead of the local one
-    const streak = previous && previous >= today ? profile.streak : previous === yesterday ? profile.streak + 1 : 1;
-    // Advance streak milestone when current one is reached
-    let nextMilestone = profile.streakMilestone ?? 3;
-    if (streak >= nextMilestone) {
-      const idx = STREAK_MILESTONES.indexOf(nextMilestone as any);
-      if (idx >= 0 && idx < STREAK_MILESTONES.length - 1) {
-        nextMilestone = STREAK_MILESTONES[idx + 1];
-      }
-    }
-    const next = { ...profile, streak, lastPlayedDate: today, streakMilestone: nextMilestone };
+    const next = markPlayedToday(profile);
     setProfile(next); await saveProfile(next); setScreen("game");
+  };
+  // Sends a score to the leaderboard, and gives the Grand Champion badge if it made the top 3
+  const submitScore = async (score: number, mode: "classic" | "daily") => {
+    const { playerName, ageGroup, earnedAchievements } = profile;
+    if (!playerName || !ageGroup) return;
+    try {
+      await leaderboardApi.submit(playerName, score, ageGroup, mode);
+      if (score <= 0 || earnedAchievements["grand-champion"]) return;
+      const rows = await leaderboardApi.fetch("daily", undefined, mode);
+      const isTopThree = rows.some((row) => row.rank <= 3 && row.username === playerName.trim() && row.score === score);
+      if (!isTopThree) return;
+      setProfile((current) => {
+        const next = withNewBadges(current, { leaderboardTopThree: true });
+        void saveProfile(next);
+        return next;
+      });
+    } catch {}
   };
   const finishGame = async (gameResult: Omit<GameResult, "personalBest">) => {
     const today = localDateString();
@@ -435,16 +459,13 @@ export default function Index() {
       speedGate = { levelId: speedGateLevel, cleared: gate.cleared, correctNeeded: gate.correctNeeded };
       next = { ...next, totalXp: next.totalXp + gate.xpDelta, tokens: next.tokens + gate.tokensDelta };
     }
-    // Check achievements
-    const newAch = checkAchievements(next, { gameResult: { score: gameResult.score, correct: gameResult.correct, answered: gameResult.answered, accuracy: gameResult.accuracy, bestCombo: gameResult.bestCombo ?? 0 } });
-    if (newAch.length > 0) next = applyAchievements(next, newAch);
     const complete = { ...gameResult, personalBest: best, speedGate };
     setResult(complete); setNewBest(isBest);
     // Submit to leaderboard
     if (profile.playerName && profile.ageGroup) {
-      leaderboardApi.submit(profile.playerName, gameResult.score, profile.ageGroup, "classic").catch(() => { });
+      void submitScore(gameResult.score, "classic");
     }
-    await processWinAndNavigate(next, "results");
+    await processWinAndNavigate(next, "results", { gameResult });
   };
   const finishChallenge = async (summary: { tier: ChallengeTier; correct: number; total: number; xp: number }) => {
     const today = localDateString();
@@ -454,17 +475,10 @@ export default function Index() {
     const tokenReward = shouldGrant ? CHALLENGE_TOKEN_REWARD[summary.tier] : 0;
     const challengeClaims = { ...profile.challengeClaims };
     if (shouldGrant) challengeClaims[summary.tier] = today;
-    let next = { ...profile, totalXp: profile.totalXp + summary.xp, tokens: profile.tokens + tokenReward, challengeClaims };
-    // Check achievements
-    const newAch = checkAchievements(next, { challengeCompleted: passed });
-    if (newAch.length > 0) next = applyAchievements(next, newAch);
-    setResult({ score: summary.correct, correct: summary.correct, answered: summary.total, accuracy: summary.total ? Math.round((summary.correct / summary.total) * 100) : 0, bestCombo: summary.correct, xp: summary.xp, personalBest: profile.personalBest, tokens: tokenReward, tokensClaimed: shouldGrant });
+    const next = { ...profile, totalXp: profile.totalXp + summary.xp, tokens: profile.tokens + tokenReward, challengeClaims };
+    setResult({ score: summary.correct, correct: summary.correct, answered: summary.total, accuracy: summary.total ? Math.round((summary.correct / summary.total) * 100) : 0, bestCombo: summary.correct, xp: summary.xp, personalBest: profile.personalBest, tokens: tokenReward, tokensClaimed: shouldGrant, challenge: { tier: summary.tier, rapidFire: challengeRapidFire, passed } });
     setNewBest(false); setChallengeTier(null);
-    if (passed) {
-      await processWinAndNavigate(next, "results");
-    } else {
-      setProfile(next); await saveProfile(next); setScreen("results");
-    }
+    await (passed ? processWinAndNavigate : saveAndNavigate)(next, "results", { challengeCompleted: passed });
   };
   const openDailyChallenge = () => {
     setScreen("daily-challenge");
@@ -487,23 +501,23 @@ export default function Index() {
 
     // Submit daily score to leaderboard
     if (!alreadyCompleted && profile.playerName && profile.ageGroup) {
-      leaderboardApi.submit(profile.playerName, score, profile.ageGroup, "daily").catch(() => { });
+      void submitScore(score, "daily");
     }
-    await processWinAndNavigate(next, "home");
+    await processWinAndNavigate(next, "home", { dailyChallengeCompleted: true });
   };
 
   const isDailyRewardClaimed =
     profile.dailyChallengeDate === localDateString() && profile.dailyChallengeCompleted;
 
   const grantBonusTokens = async (amount: number) => {
-    const next = { ...profile, tokens: profile.tokens + amount };
+    const next = withNewBadges({ ...profile, tokens: profile.tokens + amount });
     setProfile(next);
     await saveProfile(next);
   };
 
   const openLeaderboards = () => setScreen("leaderboards");
   const updateSettings = async (settings: AppSettings) => { const next = { ...profile, settings }; setProfile(next); await saveProfile(next); };
-  const reset = async () => { await resetProfile(); setProfile(DEFAULT_PROFILE); setScreen("age"); };
+  const reset = async () => { await Promise.all([resetProfile(), resetJourneyState()]); setProfile(DEFAULT_PROFILE); setResult(null); setScreen("name"); };
   const openChallenge = (tier: ChallengeTier, rapid: boolean = false) => { setChallengeTier(tier); setChallengeRapidFire(rapid); setScreen("challenge"); };
 
   // ── Badge & Achievement handlers (Max 2 badges equipped at a time) ─────────
@@ -514,7 +528,7 @@ export default function Index() {
       nextBadges = current.filter((b) => b !== id);
     } else {
       if (current.length >= 2) {
-        Alert.alert(
+        showAlert(
           "Badge Limit Reached",
           "You can only equip up to 2 badges at a time. Please unequip one badge first to equip this badge."
         );
@@ -660,6 +674,7 @@ export default function Index() {
         changeAvatar={changeAvatar}
         chooseAge={chooseAge}
         processWinAndNavigate={processWinAndNavigate}
+        saveAndNavigate={saveAndNavigate}
         onMathBossComplete={handleMathBossComplete}
         onMathBossLeave={() => setScreen(pendingBossNextScreen)}
       />
@@ -711,6 +726,7 @@ type AppShellProps = {
   changeAvatar: (avatar: AvatarId) => Promise<void>;
   chooseAge: (age: AgeGroupId) => Promise<void>;
   processWinAndNavigate: (p: LocalProfile, targetScreen: Screen) => Promise<void>;
+  saveAndNavigate: (p: LocalProfile, targetScreen: Screen) => Promise<void>;
   onMathBossComplete: (won: boolean, tokensChange: number) => Promise<void>;
   onMathBossLeave: () => void;
 };
@@ -726,7 +742,7 @@ function AppShell({
   isDailyRewardClaimed, grantBonusTokens,
   updateSettings, reset, openChallenge,
   equipAchievementBadge, equipPremiumBadge, toggleEquipBadge, purchasePremiumBadge, activateTheme, purchaseTheme,
-  processWinAndNavigate, onMathBossComplete, onMathBossLeave, changeAvatar, setChallengeRapidFire,
+  processWinAndNavigate, saveAndNavigate, onMathBossComplete, onMathBossLeave, changeAvatar, setChallengeRapidFire,
 }: AppShellProps) {
   const { isNight } = useTheme();
   const showNavBar =
@@ -962,8 +978,9 @@ function AppShell({
               totalXp: Number.isFinite(next.totalXp) ? next.totalXp : profile.totalXp || 0,
               tokens: Number.isFinite(next.tokens) ? next.tokens : profile.tokens || 0,
             };
-            setProfile(sanitized);
-            await saveProfile(sanitized);
+            const withBadges = withNewBadges(sanitized);
+            setProfile(withBadges);
+            await saveProfile(withBadges);
           }}
           onBackToMap={() => setScreen("journey-map")}
           onNavigateToLevel={(nextLvl) => {
@@ -1004,6 +1021,7 @@ function AppShell({
     if (screen === "daily-challenge") {
       return (
         <DailyChallenge
+          profile={profile}
           onComplete={finishDailyChallenge}
           rewardClaimed={isDailyRewardClaimed}
           onBack={() => setScreen("home")}
@@ -1023,8 +1041,9 @@ function AppShell({
           difficulty={selectedSudokuDifficulty}
           gameNumber={selectedSudokuLevel}
           onBack={() => setScreen("sudoku-hub")}
-          onComplete={(puzzleId, mistakes, elapsedSeconds) => {
+          onComplete={(puzzleId, mistakes, elapsedSeconds, playAgain) => {
             const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+            const target: Screen = playAgain ? "sudoku-game" : "sudoku-hub";
             const currentBestTime = profile.sudokuBestTime?.[puzzleId];
             const newBestTime = (!currentBestTime || elapsedSeconds < currentBestTime) ? elapsedSeconds : currentBestTime;
 
@@ -1036,9 +1055,7 @@ function AppShell({
                 sudokuStars: { ...profile.sudokuStars, [puzzleId]: nextStars },
                 sudokuBestTime: { ...profile.sudokuBestTime, [puzzleId]: newBestTime },
               };
-              setProfile(next);
-              void saveProfile(next);
-              setScreen("sudoku-hub");
+              void saveAndNavigate(next, target);
               return;
             }
 
@@ -1059,7 +1076,7 @@ function AppShell({
               },
             };
 
-            void processWinAndNavigate(next, "sudoku-hub");
+            void processWinAndNavigate(next, target);
           }}
         />
       );
@@ -1073,8 +1090,9 @@ function AppShell({
             profile={profile}
             puzzle={puzzle}
             onBack={() => setScreen("puzzles-hub")}
-            onComplete={(level, mistakes, elapsedSeconds) => {
+            onComplete={(level, mistakes, elapsedSeconds, playAgain) => {
               const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+              const target: Screen = playAgain ? "puzzle-game" : "puzzles-hub";
               const rawPrevTime = profile.mathsPuzzleBestTime?.[level] ?? (profile.mathsPuzzleBestTime as any)?.[String(level)];
               const prevBestTime = typeof rawPrevTime === "number" ? rawPrevTime : (rawPrevTime ? Number(rawPrevTime) : 0);
               const validElapsed = typeof elapsedSeconds === "number" && elapsedSeconds > 0 ? elapsedSeconds : 1;
@@ -1103,9 +1121,7 @@ function AppShell({
                     [String(level)]: newBestTime,
                   },
                 };
-                setProfile(next);
-                void saveProfile(next);
-                setScreen("puzzles-hub");
+                void saveAndNavigate(next, target);
                 return;
               }
 
@@ -1129,7 +1145,7 @@ function AppShell({
                 },
               };
 
-              void processWinAndNavigate(next, "puzzles-hub");
+              void processWinAndNavigate(next, target);
             }}
           />
         );
@@ -1152,7 +1168,11 @@ function AppShell({
           result={result}
           isNewBest={newBest}
           tokenBalance={profile.tokens}
-          onAgain={() => startGame(result.speedGate?.levelId ?? null)}
+          onAgain={() =>
+            result.challenge
+              ? openChallenge(result.challenge.tier, result.challenge.rapidFire)
+              : startGame(result.speedGate?.levelId ?? null)
+          }
           onGrantBonusTokens={grantBonusTokens}
           onHome={() => setScreen(result.speedGate ? "journey-map" : "home")}
         />
@@ -1191,7 +1211,11 @@ function AppShell({
   };
 
   return (
-    <PhoneScreenWrapper isNight={isNight} paused={GAME_SCREENS.has(screen)}>
+    <PhoneScreenWrapper
+      isNight={isNight}
+      paused={GAME_SCREENS.has(screen)}
+      darkScreen={DARK_SCREENS.has(screen)}
+    >
       {renderHubTabs()}
       {!isHubScreen && renderModalOrGame()}
       <ConfirmDialog
