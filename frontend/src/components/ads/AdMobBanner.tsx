@@ -1,9 +1,15 @@
-import React, { Component, ErrorInfo, useState } from "react";
+import React, { Component, ErrorInfo, useEffect, useState, useSyncExternalStore } from "react";
 import { View, StyleSheet, Platform, StyleProp, ViewStyle, UIManager, NativeModules } from "react-native";
 import { getActiveAdUnits, isTestMode } from "@/src/config/adMob";
+import { canShowAds, subscribeToAdsReady } from "@/src/services/adMobService";
+
+// How long to wait on screen before asking again after an ad failed to load
+const RETRY_MS = 60_000;
 
 export type AdMobBannerProps = {
   style?: StyleProp<ViewStyle>;
+  /** False while the screen is hidden, so a failed banner doesn't load again there. */
+  isActive?: boolean;
 };
 
 /**
@@ -58,11 +64,18 @@ function isBannerNativeComponentAvailable(): boolean {
   }
 }
 
-export const AdMobBanner = React.memo(function AdMobBanner({ style }: AdMobBannerProps) {
+export const AdMobBanner = React.memo(function AdMobBanner({ style, isActive = true }: AdMobBannerProps) {
   const [hasError, setHasError] = useState(false);
+  const adsReady = useSyncExternalStore(subscribeToAdsReady, canShowAds, canShowAds);
 
-  // Return nothing on Web, on error, or if native banner module is not available
-  if (Platform.OS === "web" || hasError || !isBannerNativeComponentAvailable()) {
+  useEffect(() => {
+    if (!hasError || !isActive) return;
+    const timer = setTimeout(() => setHasError(false), RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [hasError, isActive]);
+
+  // Return nothing on Web, before the consent answer, on error, or if native banner module is not available
+  if (Platform.OS === "web" || !adsReady || hasError || !isBannerNativeComponentAvailable()) {
     return null;
   }
 

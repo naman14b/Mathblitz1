@@ -759,7 +759,7 @@ export function Home({
             <Text style={styles.instagramText}>@bansal_tutorials25</Text>
           </Pressable>
         </View>
-        <AdBanner />
+        <AdBanner isActive={isActive} />
       </ScrollView>
     </View>
   );

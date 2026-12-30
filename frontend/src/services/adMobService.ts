@@ -20,6 +20,36 @@ let isPreloadingInterstitial = false;
 let preloadedRewarded: any = null;
 let isPreloadingRewarded = false;
 
+// Google stops serving a loaded ad after an hour, so an older one is thrown away
+const PRELOADED_AD_LIFETIME_MS = 55 * 60_000;
+let interstitialLoadedAt = 0;
+let rewardedLoadedAt = 0;
+
+function dropExpiredAds(): void {
+  const oldest = Date.now() - PRELOADED_AD_LIFETIME_MS;
+  if (preloadedInterstitial && interstitialLoadedAt < oldest) preloadedInterstitial = null;
+  if (preloadedRewarded && rewardedLoadedAt < oldest) preloadedRewarded = null;
+}
+
+// Banners load by themselves once shown, so they wait for this
+const readyListeners = new Set<() => void>();
+
+/** True once the consent answer is in and allows ads. */
+export function canShowAds(): boolean {
+  return isInitialized && adsAllowed;
+}
+
+export function subscribeToAdsReady(listener: () => void): () => void {
+  readyListeners.add(listener);
+  return () => {
+    readyListeners.delete(listener);
+  };
+}
+
+function notifyAdsReady(): void {
+  readyListeners.forEach((listener) => listener());
+}
+
 /**
  * Safely load native react-native-google-mobile-ads module.
  * Returns null on Web or in environments where the native module is unavailable.
@@ -137,6 +167,7 @@ export async function initAdMob(initialAgeGroup?: string | null): Promise<boolea
       }
 
       isInitialized = true;
+      notifyAdsReady();
 
       // 4. Preload initial interstitial & rewarded ads (skipped without consent)
       preloadMidtermInterstitial();
@@ -157,6 +188,7 @@ export async function initAdMob(initialAgeGroup?: string | null): Promise<boolea
  * Preload the Midterm Interstitial Ad so it is ready when a game session ends.
  */
 export function preloadMidtermInterstitial() {
+  dropExpiredAds();
   // initAdMob() preloads the first ad itself, once it has the consent answer
   if (!isInitialized || !adsAllowed || isPreloadingInterstitial || preloadedInterstitial) {
     return;
@@ -177,6 +209,7 @@ export function preloadMidtermInterstitial() {
 
     const unsubLoaded = interstitial.addAdEventListener(ads.AdEventType.LOADED, () => {
       preloadedInterstitial = interstitial;
+      interstitialLoadedAt = Date.now();
       isPreloadingInterstitial = false;
       unsubLoaded();
       unsubError();
@@ -220,6 +253,7 @@ export function showMidtermInterstitial(): Promise<boolean> {
     }
 
     // If preloaded ad is ready, display it
+    dropExpiredAds();
     if (preloadedInterstitial) {
       const ad = preloadedInterstitial;
       preloadedInterstitial = null;
@@ -268,6 +302,7 @@ export function showMidtermInterstitial(): Promise<boolean> {
  * Preload a Rewarded Ad so hints and continue rewards display immediately when requested.
  */
 export function preloadRewardedAd(): void {
+  dropExpiredAds();
   if (!isInitialized || !adsAllowed || isPreloadingRewarded || preloadedRewarded) {
     return;
   }
@@ -287,6 +322,7 @@ export function preloadRewardedAd(): void {
 
     const unsubLoaded = rewarded.addAdEventListener(ads.RewardedAdEventType.LOADED, () => {
       preloadedRewarded = rewarded;
+      rewardedLoadedAt = Date.now();
       isPreloadingRewarded = false;
       unsubLoaded();
       unsubError();
@@ -396,6 +432,7 @@ export function showDailyChallengeRewardedAd(onReward: () => void): Promise<bool
     };
 
     try {
+      dropExpiredAds();
       if (preloadedRewarded) {
         const readyAd = preloadedRewarded;
         preloadedRewarded = null;
@@ -440,6 +477,7 @@ export async function showPrivacyOptionsForm(): Promise<boolean> {
     const consent = await ads.AdsConsent.showPrivacyOptionsForm();
     if (typeof consent?.canRequestAds === "boolean") {
       adsAllowed = consent.canRequestAds;
+      notifyAdsReady();
     }
     return true;
   } catch (err) {
