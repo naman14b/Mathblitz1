@@ -16,6 +16,7 @@ import { SUDOKU_TIERS } from "@/src/game/sudoku/types";
 import { ChallengeGame } from "@/src/screens/ChallengeGame";
 import { isChallengePassed } from "@/src/game/challenges";
 import { FRIEND_QUESTIONS } from "@/src/game/friendChallenge";
+import { useInvite } from "@/src/game/friendInvite";
 import { Game } from "@/src/screens/Game";
 import { Home } from "@/src/screens/Home";
 import { HowToPlay } from "@/src/screens/HowToPlay";
@@ -211,6 +212,9 @@ const GAME_SCREENS = new Set<Screen>([
   "journey-play",
 ]);
 
+// A friend's link waits until these are done
+const INVITE_WAITS = new Set<Screen>(["splash", "name", "age", "results"]);
+
 // Opening one of these counts as playing today, which keeps the streak going
 const STREAK_SCREENS = new Set<Screen>([
   "game",
@@ -287,6 +291,13 @@ export default function Index() {
       return played;
     });
   }, []);
+  const invite = useInvite();
+  const [openedInvite, setOpenedInvite] = useState(0);
+  const inFriendChallenge = screen === "friend-challenge";
+  if (invite.code && invite.id !== openedInvite && (inFriendChallenge || !(GAME_SCREENS.has(screen) || INVITE_WAITS.has(screen)))) {
+    setOpenedInvite(invite.id);
+    if (!inFriendChallenge) setScreenState("friend-challenge");
+  }
   const [result, setResult] = useState<GameResult | null>(null);
   const [newBest, setNewBest] = useState(false);
   const [challengeTier, setChallengeTier] = useState<ChallengeTier | null>(null);

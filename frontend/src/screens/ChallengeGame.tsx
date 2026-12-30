@@ -22,6 +22,8 @@ import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { makeStyles, useTheme } from "@/src/theme";
 
+const now = () => Date.now();
+
 type Phase = "loading" | "playing" | "review" | "empty";
 
 export function ChallengeGame({
@@ -55,7 +57,11 @@ export function ChallengeGame({
   const [feedback, setFeedback] = useState<"correct" | "wrong" | null>(null);
   const [comboCount, setComboCount] = useState(0);
   const stats = useRef({ correct: 0, total: 0, seconds: 0 });
+  const startedAt = useRef(0);
+  const answeredAt = useRef<number | null>(null); // Stays null when the time runs out
   const attempts = useRef<QuestionAttempt[]>([]);
+  // Rapid-fire and friend games move on by themselves
+  const autoAdvance = rapidFire || !!fixedQuestions;
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pop = useRef(new Animated.Value(1)).current;
 
@@ -91,6 +97,8 @@ export function ChallengeGame({
   const startTimerFor = useCallback(
     (seconds: number) => {
       stopTimer();
+      startedAt.current = now();
+      answeredAt.current = null;
       setTimeLeft(seconds);
       timerRef.current = setInterval(() => {
         setTimeLeft((value) => {
@@ -132,31 +140,34 @@ export function ChallengeGame({
   const rapidFireBonus = rapidFire ? 1.5 : 1;
 
   const advance = useCallback(() => {
-    stats.current.seconds += questions[index].time_limit_seconds - timeLeft;
+    const limit = questions[index].time_limit_seconds;
+    stats.current.seconds += answeredAt.current === null ? limit : Math.min(limit, (answeredAt.current - startedAt.current) / 1000);
     setSelected(null);
     setFeedback(null);
     if (index + 1 >= questions.length) {
       recordForCoach(profile, attempts.current, rapidFire ? "rapid" : "challenge");
       const baseXp = stats.current.correct * xpMultiplier;
       const finalXp = Math.round(baseXp * rapidFireBonus);
-      onFinish({ tier, correct: stats.current.correct, total: questions.length, xp: finalXp, seconds: stats.current.seconds });
+      onFinish({ tier, correct: stats.current.correct, total: questions.length, xp: finalXp, seconds: Math.round(stats.current.seconds) });
       return;
     }
     const next = index + 1;
     setIndex(next);
     startTimerFor(questions[next].time_limit_seconds);
-  }, [index, questions, timeLeft, tier, xpMultiplier, rapidFireBonus, onFinish, startTimerFor, profile, rapidFire]);
+  }, [index, questions, tier, xpMultiplier, rapidFireBonus, onFinish, startTimerFor, profile, rapidFire]);
 
-  // In rapid-fire, move on 1.2s after an answer or a timeout
+  // Friend games move on sooner after a right answer. A wrong one leaves time to read the answer.
+  const pause = !rapidFire && feedback === "correct" ? 600 : 1200;
   useEffect(() => {
-    if (!rapidFire || !feedback) return;
-    const timer = setTimeout(advance, 1200);
+    if (!autoAdvance || !feedback) return;
+    const timer = setTimeout(advance, pause);
     return () => clearTimeout(timer);
-  }, [rapidFire, feedback, advance]);
+  }, [autoAdvance, feedback, advance, pause]);
 
   const answer = (option: string) => {
     if (feedback || !current) return;
     stopTimer();
+    answeredAt.current = now();
     const isCorrect = option === current.correct_answer;
     stats.current.total += 1;
     attempts.current.push({
@@ -331,7 +342,7 @@ export function ChallengeGame({
             );
           })}
         </View>
-        {feedback && !rapidFire ? (
+        {feedback && !autoAdvance ? (
           <View style={styles.feedbackBar}>
             <Text style={styles.feedbackText}>
               {feedback === "correct" ? "Correct!" : `Answer: ${current.correct_answer}`}
@@ -341,12 +352,12 @@ export function ChallengeGame({
             </PrimaryButton>
           </View>
         ) : null}
-        {feedback && rapidFire ? (
+        {feedback && autoAdvance ? (
           <View style={styles.feedbackBar}>
             <Text style={styles.feedbackText}>
               {feedback === "correct" ? "✓ Correct!" : `✗ Answer: ${current.correct_answer}`}
             </Text>
-            <Text style={styles.autoAdvanceHint}>Auto-advancing...</Text>
+            {rapidFire ? <Text style={styles.autoAdvanceHint}>Auto-advancing...</Text> : null}
           </View>
         ) : null}
       </ScrollView>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>FunGanit Friend Challenge</title>
+  <meta name="description" content="Play the same 10 maths questions as your friend and see who wins.">
+  <meta property="og:title" content="FunGanit Friend Challenge">
+  <meta property="og:description" content="Play the same 10 maths questions as your friend and see who wins.">
+  <meta property="og:image" content="https://mathblitz1-eta.vercel.app/assets/invite-preview.jpg">
+  <style>
+    :root { --text: #1c1917; --muted: #6b625b; --card: #fff4eb; --border: #ead9cb; --brand: #ff6b35; --soft: #ffe0cc; --soft-text: #b93c0c; --bg: linear-gradient(#bfe0ff, #e6f3ff); }
+    @media (prefers-color-scheme: dark) {
+      :root { --text: #fff; --muted: #a9b4c6; --card: #111a2b; --border: #26334a; --soft: #3a2119; --soft-text: #ffb38f; --bg: linear-gradient(#04060f, #0b1730); }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: var(--bg) fixed; color: var(--text); font-family: Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-align: center; }
+    main { width: 100%; max-width: 400px; background: var(--card); border: 1.5px solid var(--border); border-radius: 22px; padding: 28px 20px; }
+    img { width: 88px; height: 88px; border-radius: 22px; }
+    h1 { margin: 14px 0 6px; font-size: 24px; font-weight: 900; }
+    p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; font-weight: 600; }
+    .code { margin: 18px 0; color: var(--brand); font-size: 32px; font-weight: 900; letter-spacing: 3px; }
+    a { display: block; margin-top: 12px; padding: 17px; border-radius: 18px; font-size: 16px; font-weight: 800; text-decoration: none; background: var(--soft); color: var(--soft-text); }
+    a.main { background: var(--brand); color: #fff; }
+    #note { margin-top: 16px; font-size: 13px; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/assets/invite-icon.png" alt="">
+    <h1>Your friend challenged you!</h1>
+    <p>Play the same 10 questions and see who wins.</p>
+    <div class="code" id="code" hidden></div>
+    <a class="main" id="open" hidden>Open FunGanit</a>
+    <a id="store" href="https://play.google.com/store/apps/details?id=com.funganit.app">Get it on Google Play</a>
+    <a id="web" href="/play">Play in your browser</a>
+    <p id="note"></p>
+  </main>
+  <script>
+    (function () {
+      var STORE = "https://play.google.com/store/apps/details?id=com.funganit.app";
+      var get = function (id) { return document.getElementById(id); };
+      var match = location.search.match(/[?&]code=([0-9A-Za-z-]{8,12})(?:[&#]|$)/);
+      var code = match ? match[1].toUpperCase() : "";
+      var query = code ? "?code=" + code : "";
+      if (code) { get("code").textContent = code; get("code").hidden = false; }
+      get("web").href = "/play" + query;
+
+      if (!/Android/i.test(navigator.userAgent)) {
+        get("web").className = "main";
+        get("web").parentNode.insertBefore(get("web"), get("store"));
+        get("note").textContent = "The app is for Android phones. On other devices, you can play in your browser.";
+        return;
+      }
+
+      // Android opens the app from this address, or the Play Store when the app isn't installed
+      var app = "intent:///" + query + "#Intent;scheme=mathblitz;package=com.funganit.app;S.browser_fallback_url=" + encodeURIComponent(STORE) + ";end";
+      get("open").href = app;
+      get("open").hidden = false;
+      get("web").hidden = true;
+      get("note").textContent = "Just installed it? Come back here and tap Open FunGanit" + (code ? ", or enter the code in Friend Challenge." : ".");
+
+      // Browsers inside apps such as Instagram can't always do this, so there the buttons do it.
+      // Once per tab, so that the Back button doesn't lead straight out again.
+      if (/; wv\)|Instagram|FBAN|FBAV/.test(navigator.userAgent)) return;
+      try {
+        if (sessionStorage.getItem("opened")) return;
+        sessionStorage.setItem("opened", "1");
+      } catch (error) { return; }
+      addEventListener("load", function () { location.href = app; });
+    })();
+  </script>
+</body>
+</html>

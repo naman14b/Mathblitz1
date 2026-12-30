@@ -19,9 +19,9 @@ export function withSeed<T>(seed: number, make: () => T): T {
   }
 }
 
-const rand = (min: number, max: number) => Math.floor(random() * (max - min + 1)) + min;
+export const rand = (min: number, max: number) => Math.floor(random() * (max - min + 1)) + min;
 // Not sort(() => random() - 0.5), which gives a different order on Android and on the web
-const shuffle = <T,>(items: T[]) => {
+export const shuffle = <T,>(items: T[]) => {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
     const j = rand(0, i);

@@ -9,6 +9,10 @@
                 {
                     "source": "/play",
                     "destination": "/index.html"
+                },
+                {
+                    "source": "/invite",
+                    "destination": "/invite.html"
                 }
             ]
         },
@@ -51,6 +55,12 @@
         },
         {
             "source": "/play",
+            "destination": {
+                "service": "frontend"
+            }
+        },
+        {
+            "source": "/invite",
             "destination": {
                 "service": "frontend"
             }
