@@ -6,6 +6,7 @@ import { GameResult } from "@/src/game/types";
 import { BrandMark, PrimaryButton, ScreenTitle, SoftButton, StatTile } from "@/src/components/ui";
 import { makeStyles, useTheme } from "@/src/theme";
 import { AdBanner } from "@/src/components/AdBanner";
+import { showAlert } from "@/src/utils/alert";
 import { REWARDED_ADS_AVAILABLE, showRewardedAd } from "@/src/services/ads";
 
 const SARCASM_BEST = [
@@ -64,13 +65,18 @@ export function Results({
   const handleWatchAd = async () => {
     if (adRewardClaimed || isAdLoading) return;
     setIsAdLoading(true);
-    const success = await showRewardedAd(() => {
+    let rewarded = false;
+    const shown = await showRewardedAd(() => {
+      rewarded = true;
       setAdRewardClaimed(true);
       if (onGrantBonusTokens) {
         onGrantBonusTokens(10);
       }
     });
     setIsAdLoading(false);
+    if (!shown && !rewarded) {
+      showAlert("No bonus this time", "The ad wasn't ready or didn't finish. Please try again in a moment.");
+    }
   };
 
   return (

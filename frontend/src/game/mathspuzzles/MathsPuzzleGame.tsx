@@ -95,7 +95,8 @@ export function MathsPuzzleGame({
         };
     });
 
-    const isTimerRunning = secondsLeft > 0 && !hasWon;
+    // An ad for a hint pauses the game, so it costs no time and the board can't change under it
+    const isTimerRunning = secondsLeft > 0 && !hasWon && !isWatchingAd;
 
     useEffect(() => {
         if (!isTimerRunning) return;
@@ -201,9 +202,11 @@ export function MathsPuzzleGame({
     const starsEarned = getPuzzleStars(mistakes, hintsUsed);
 
     const handleBankPress = (bankIndex: number, value: string) => {
-        if (!selectedCell || secondsLeft === 0 || hasWon) return;
+        if (!selectedCell || secondsLeft === 0 || hasWon || isWatchingAd) return;
 
         const [row, column] = selectedCell;
+        // A hint may have filled this cell, and its number is no longer in the bank
+        if (!grid[row][column].isBlank) return;
         const correctValue = puzzle.grid[row][column].value;
 
         if (value !== correctValue) {
@@ -328,7 +331,7 @@ export function MathsPuzzleGame({
 
             {paceNotice ? (
                 <View style={styles.paceNoticeContainer}>
-                    <Text style={styles.paceNoticeText}>Penalty {paceNotice}</Text>
+                    <Text style={styles.paceNoticeText}>{paceNotice.startsWith("+") ? paceNotice : `Penalty ${paceNotice}`}</Text>
                 </View>
             ) : null}
 

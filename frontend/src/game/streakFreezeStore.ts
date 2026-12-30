@@ -47,6 +47,7 @@ function subscribe(listener: () => void) {
 }
 
 export function useStreakFreeze(): { ready: boolean; unseenStreak: number | null } {
-  const current = useSyncExternalStore(subscribe, () => state, () => state) ?? UNUSED_FREEZE;
+  const saved = useSyncExternalStore(subscribe, () => state, () => state);
+  const current = saved ?? UNUSED_FREEZE;
   return { ready: current.usedWeek !== mondayOf(new Date()), unseenStreak: current.unseenStreak };
 }

@@ -567,10 +567,13 @@ export default function Index() {
   const isDailyRewardClaimed =
     profile.dailyChallengeDate === localDateString() && profile.dailyChallengeCompleted;
 
-  const grantBonusTokens = async (amount: number) => {
-    const next = withNewBadges({ ...profile, tokens: profile.tokens + amount });
-    setProfile(next);
-    await saveProfile(next);
+  // Adds to the latest profile, because an ad can play for a while before this runs
+  const grantBonusTokens = (amount: number) => {
+    setProfile((current) => {
+      const next = withNewBadges({ ...current, tokens: current.tokens + amount });
+      void saveProfile(next);
+      return next;
+    });
   };
 
   const openLeaderboards = () => setScreen("leaderboards");
@@ -805,7 +808,7 @@ type AppShellProps = {
   finishChallenge: (s: { tier: ChallengeTier; correct: number; total: number; xp: number }) => Promise<void>;
   finishDailyChallenge: (score: number) => Promise<void>;
   isDailyRewardClaimed: boolean;
-  grantBonusTokens: (amount: number) => Promise<void>;
+  grantBonusTokens: (amount: number) => void;
   openDailyChallenge: () => void;
   openLeaderboards: () => void;
   updateSettings: (s: AppSettings) => Promise<void>;
