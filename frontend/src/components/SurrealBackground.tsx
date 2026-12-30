@@ -103,8 +103,10 @@ SmoothParticle.displayName = "SmoothParticle";
 
 export const SurrealBackground = React.memo(function SurrealBackground({
   paused = false,
+  dimmed = false,
 }: {
   paused?: boolean;
+  dimmed?: boolean;
 }) {
   const { isNight } = useTheme();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
@@ -163,6 +165,7 @@ export const SurrealBackground = React.memo(function SurrealBackground({
           style={[
             styles.scrim,
             isNight ? styles.scrimNight : styles.scrimDay,
+            dimmed && (isNight ? styles.scrimNightDimmed : styles.scrimDayDimmed),
           ]}
         />
       </View>
@@ -217,6 +220,13 @@ const styles = StyleSheet.create({
   },
   scrimNight: {
     backgroundColor: "rgba(0, 0, 0, 0.12)",
+  },
+  // For screens that put text straight on the artwork
+  scrimDayDimmed: {
+    backgroundColor: "rgba(255, 255, 255, 0.72)",
+  },
+  scrimNightDimmed: {
+    backgroundColor: "rgba(4, 6, 15, 0.68)",
   },
   particle: {
     position: "absolute",

@@ -11,11 +11,13 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { mathBossApi, BossChallenge, BossResult } from "@/src/api/admin";
-import { IconButton, PrimaryButton } from "@/src/components/ui";
+import { mathBossApi, BossChallenge } from "@/src/api/admin";
+import { BossQuestion } from "@/src/api/types";
+import { createQuestionSet } from "@/src/game/engine";
+import { PrimaryButton, SoftButton } from "@/src/components/ui";
 import { playSound } from "@/src/game/sounds";
 import { elapsedMs, recordForCoach } from "@/src/game/coachRecording";
-import { LocalProfile, QuestionAttempt } from "@/src/game/types";
+import { AgeGroupId, LocalProfile, QuestionAttempt } from "@/src/game/types";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -34,54 +36,16 @@ const LOCAL_BOSSES = [
   { name: "Dr. Infinity", avatar: "💀", title: "Emperor of Chaos", quote: "You survived until now, mortal. But nobody escapes Dr. Infinity's rapid-fire blitz!" },
 ];
 
-function generateLocalQuestions(level: number, count = 20) {
-  const questions = [];
-  const maxNum = Math.min(12 + level * 3, 50);
-
-  for (let i = 0; i < count; i++) {
-    const ops = ["+", "-", "×", "÷"];
-    const op = ops[Math.floor(Math.random() * ops.length)];
-    let a = 0, b = 0, ans = 0;
-
-    if (op === "+") {
-      a = Math.floor(Math.random() * maxNum) + 1;
-      b = Math.floor(Math.random() * maxNum) + 1;
-      ans = a + b;
-    } else if (op === "-") {
-      a = Math.floor(Math.random() * maxNum) + 5;
-      b = Math.floor(Math.random() * a) + 1;
-      ans = a - b;
-    } else if (op === "×") {
-      const multMax = Math.min(6 + level * 2, 12);
-      a = Math.floor(Math.random() * multMax) + 2;
-      b = Math.floor(Math.random() * multMax) + 2;
-      ans = a * b;
-    } else {
-      b = Math.floor(Math.random() * Math.min(8 + level, 12)) + 2;
-      ans = Math.floor(Math.random() * Math.min(8 + level, 12)) + 1;
-      a = b * ans;
-    }
-
-    const wrong1 = ans + (Math.random() > 0.5 ? 1 : -1) * (Math.floor(Math.random() * 3) + 1);
-    const wrong2 = ans + (Math.random() > 0.5 ? 2 : -2) * (Math.floor(Math.random() * 4) + 2);
-    const wrong3 = ans + (Math.random() > 0.5 ? 5 : -5) * (Math.floor(Math.random() * 3) + 1);
-
-    const rawOptions = [ans, wrong1, wrong2, wrong3].map(n => Math.max(0, n));
-    const uniqueOptions = Array.from(new Set(rawOptions));
-    while (uniqueOptions.length < 4) {
-      uniqueOptions.push(ans + uniqueOptions.length + 3);
-    }
-    const shuffled = uniqueOptions.sort(() => Math.random() - 0.5).map(String);
-
-    questions.push({
-      id: `q_${i}`,
-      prompt: `${a} ${op} ${b}`,
-      answer: ans,
-      options: shuffled,
-    });
-  }
-
-  return questions;
+/** Questions for the player's age, which get harder with each boss level. */
+function createBossQuestions(age: AgeGroupId, level: number, count = 20): BossQuestion[] {
+  return createQuestionSet(age, Math.min(4, level - 1), count).map((question, i) => ({
+    id: `q_${i}`,
+    prompt: question.prompt,
+    answer: question.answer,
+    options: question.options,
+    topic: question.topic,
+    subtopic: question.subtopic,
+  }));
 }
 
 export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) {
@@ -90,6 +54,7 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
   const styles = useStyles();
 
   const level = profile.mathBossLevel || 1;
+  const age = profile.ageGroup ?? "8-10";
   const playerName = profile.playerName || "Player";
   const wins = profile.totalWins || 10;
 
@@ -141,7 +106,8 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
     let mounted = true;
     mathBossApi.getChallenge(level, playerName, wins)
       .then((data) => {
-        if (mounted) setChallenge(data);
+        // The server picks the boss, but its questions don't know the player's age
+        if (mounted) setChallenge({ ...data, questions: createBossQuestions(age, level) });
       })
       .catch(() => {
         if (mounted) {
@@ -152,14 +118,14 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
             boss_avatar: bossInfo.avatar,
             boss_title: bossInfo.title,
             challenge_quote: bossInfo.quote,
-            questions: generateLocalQuestions(level, 20),
+            questions: createBossQuestions(age, level),
             time_limit: 120,
           });
         }
       });
 
     return () => { mounted = false; };
-  }, [level, playerName, wins]);
+  }, [level, playerName, wins, age]);
 
   // Answers for the Coach, saved when the battle ends
   const attemptsRef = useRef<QuestionAttempt[]>([]);
@@ -209,7 +175,8 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
       player_answer: opt,
       correct_answer: String(currentQuestion.answer),
       is_correct: isRight,
-      topic: "mixed",
+      topic: currentQuestion.topic ?? "mixed",
+      subtopic: currentQuestion.subtopic,
       difficulty: Math.min(5, level),
       response_time_ms: elapsedMs(questionStartedRef.current),
       game_mode: "boss",
@@ -377,7 +344,11 @@ export function MathBossScreen({ profile, onComplete, onLeave }: MathBossProps) 
             <PrimaryButton
               label="ACCEPT CHALLENGE"
               onPress={startBattle}
+              disabled={!challenge}
             />
+            <SoftButton testID="boss-not-now" onPress={onLeave} style={{ marginTop: 10 }}>
+              Not now, keep my tokens
+            </SoftButton>
           </View>
         </View>
       )}

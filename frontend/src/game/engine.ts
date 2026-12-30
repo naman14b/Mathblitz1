@@ -160,6 +160,16 @@ export function createQuestion(age: AgeGroupId, level: number, recentIds: string
   return { ...candidate, id };
 }
 
+/** `count` different questions for this age, as used by the boss and streak challenges. */
+export function createQuestionSet(age: AgeGroupId, level: number, count: number): Question[] {
+  const seen: string[] = [];
+  return Array.from({ length: count }, () => {
+    const question = createQuestion(age, level, seen, 10);
+    seen.push(question.id);
+    return question;
+  });
+}
+
 export function scoreAnswer(combo: number, elapsedMs: number, benchmarkSeconds: number) {
   const base = 10;
   const multiplier = Math.min(3, 1 + Math.floor(combo / 3) * 0.5);

@@ -10,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { playSound } from "@/src/game/sounds";
+import { getPuzzleStars } from "@/src/game/progress";
 
 import type { LocalProfile } from "@/src/game/types";
 import { getSudokuPuzzleId } from "@/src/game/sudoku/types";
@@ -23,17 +24,16 @@ import { generateSudoku } from "@/src/game/sudoku/engine";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { showAlert } from "@/src/utils/alert";
 import { makeStyles, useTheme } from "@/src/theme";
-import { TokenFlyAnimation, TokenFlyRef } from "@/src/components/TokenFlyAnimation";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
 import { BlitzEnergyBar } from "@/src/components/BlitzEnergyBar";
-import { preloadRewardedAd, showRewardedAd, showRewardedInterstitialAd } from "@/src/services/ads";
+import { preloadRewardedAd, REWARDED_ADS_AVAILABLE, showRewardedAd, showRewardedInterstitialAd } from "@/src/services/ads";
 
 type SudokuGameProps = {
     profile: LocalProfile;
     difficulty: SudokuDifficulty;
     gameNumber: number;
     onBack: () => void;
-    onComplete: (puzzleId: string, mistakes: number, elapsedSeconds: number, playAgain: boolean) => void;
+    onComplete: (puzzleId: string, mistakes: number, elapsedSeconds: number, hintsUsed: number, playAgain: boolean) => void;
 };
 
 export function SudokuGame({
@@ -70,7 +70,6 @@ export function SudokuGame({
     const [combo, setCombo] = useState(0);
     const [blitzEnergy, setBlitzEnergy] = useState(0);
     const isBlitzMode = blitzEnergy >= 100;
-    const tokenFlyRef = useRef<TokenFlyRef>(null);
     const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
     const scheduleTimeout = (fn: () => void, ms: number) => {
@@ -174,7 +173,7 @@ export function SudokuGame({
 
     const saveWin = (playAgain: boolean) => {
         const currentElapsed = finalElapsed > 0 ? finalElapsed : Math.max(1, timeLimit - secondsLeft);
-        onComplete(puzzle.id, mistakes, currentElapsed, playAgain);
+        onComplete(puzzle.id, mistakes, currentElapsed, hintsUsed, playAgain);
     };
 
     const handleClaimVictory = () => saveWin(false);
@@ -195,9 +194,10 @@ export function SudokuGame({
     };
 
     const alreadyRewarded = Boolean(profile.completedSudoku?.[puzzle.id]);
-    const starsEarned = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+    const hintDisabled = secondsLeft === 0 || isWatchingAd || (hintsUsed >= 1 && !REWARDED_ADS_AVAILABLE);
+    const starsEarned = getPuzzleStars(mistakes, hintsUsed);
 
-    const handleNumberPress = (number: number, event: any) => {
+    const handleNumberPress = (number: number) => {
         if (!selected || secondsLeft === 0 || hasWon) return;
 
         const [row, column] = selected;
@@ -234,12 +234,6 @@ export function SudokuGame({
         setCombo(c => c + 1);
         if (!isBlitzMode) {
             setBlitzEnergy(e => Math.min(100, e + 25)); // 4 correct answers = blitz
-        }
-
-        const tokensToAward = isBlitzMode ? 4 : 2;
-        if (tokenFlyRef.current && event?.nativeEvent) {
-            const { pageX, pageY } = event.nativeEvent;
-            tokenFlyRef.current.trigger(pageX || 200, pageY || 400, tokensToAward);
         }
 
         playSound("correct", profile.settings.sound);
@@ -324,7 +318,6 @@ export function SudokuGame({
                 onLeave={onBack}
                 onBackWhenOver={hasWon ? handleClaimVictory : secondsLeft === 0 ? onBack : undefined}
             />
-            <TokenFlyAnimation ref={tokenFlyRef} />
             <ComboDisplay combo={combo} />
 
             <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
@@ -381,6 +374,8 @@ export function SudokuGame({
                         <Text style={styles.victoryBadgeSub}>
                             {starsEarned === 3
                                 ? "🌟 Flawless Solve! 3 Stars!"
+                                : hintsUsed > 0 && mistakes === 0
+                                ? `Solved with hints: ${starsEarned} ${starsEarned === 1 ? "star" : "stars"}. No hints earns 3!`
                                 : starsEarned === 2
                                 ? "⚡ Great Job! 2 Stars!"
                                 : "👏 Game Complete! 1 Star!"}
@@ -432,20 +427,22 @@ export function SudokuGame({
 
                         <Text style={[styles.endTitle, { color: "#EF4444" }]}>Time&apos;s Up!</Text>
                         <Text style={styles.defeatSub}>
-                            You ran out of time on this Sudoku puzzle. Watch a short ad for extra time or try again!
+                            You ran out of time on this Sudoku puzzle. {REWARDED_ADS_AVAILABLE ? "Watch a short ad for extra time or try again" : "Try again"}!
                         </Text>
 
                         <View style={styles.endActions}>
-                            <Pressable
-                                onPress={handleWatchAdToContinue}
-                                disabled={isWatchingAd}
-                                style={[styles.endPrimaryBtn, { backgroundColor: "#F59E0B" }]}
-                            >
-                                <Ionicons name="gift" size={20} color="#0F172A" />
-                                <Text style={[styles.endPrimaryBtnText, { color: "#0F172A" }]}>
-                                    {isWatchingAd ? "Loading Ad..." : "Watch Ad for +60s 🎁"}
-                                </Text>
-                            </Pressable>
+                            {REWARDED_ADS_AVAILABLE ? (
+                                <Pressable
+                                    onPress={handleWatchAdToContinue}
+                                    disabled={isWatchingAd}
+                                    style={[styles.endPrimaryBtn, { backgroundColor: "#F59E0B" }]}
+                                >
+                                    <Ionicons name="gift" size={20} color="#0F172A" />
+                                    <Text style={[styles.endPrimaryBtnText, { color: "#0F172A" }]}>
+                                        {isWatchingAd ? "Loading Ad..." : "Watch Ad for +60s 🎁"}
+                                    </Text>
+                                </Pressable>
+                            ) : null}
 
                             <Pressable
                                 onPress={handlePlayAgain}
@@ -525,13 +522,15 @@ export function SudokuGame({
                     <View style={styles.controls}>
                         <Pressable
                             onPress={hintsUsed >= 1 ? handleWatchAdForHint : handleHint}
-                            style={[styles.hintButton, { backgroundColor: (secondsLeft === 0 || isWatchingAd) ? colors.surfaceTertiary : colors.brandPrimary }]}
-                            disabled={secondsLeft === 0 || isWatchingAd}
+                            style={[styles.hintButton, { backgroundColor: hintDisabled ? colors.surfaceTertiary : colors.brandPrimary }]}
+                            disabled={hintDisabled}
                         >
-                            <Text style={[styles.hintText, { color: (secondsLeft === 0 || isWatchingAd) ? colors.muted : colors.onBrandPrimary }]}>
+                            <Text style={[styles.hintText, { color: hintDisabled ? colors.muted : colors.onBrandPrimary }]}>
                                 {isWatchingAd
                                     ? "Loading Ad..."
-                                    : hintsUsed >= 1
+                                    : hintsUsed >= 1 && !REWARDED_ADS_AVAILABLE
+                                        ? "No hints left"
+                                        : hintsUsed >= 1
                                         ? "💡 Watch Ad for Free Hint"
                                         : "💡 Use Free Hint"}
                             </Text>
@@ -542,7 +541,7 @@ export function SudokuGame({
                         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((number) => (
                             <Pressable
                                 key={number}
-                                onPress={(e) => handleNumberPress(number, e)}
+                                onPress={() => handleNumberPress(number)}
                                 style={styles.numberButton}
                             >
                                 <Text style={styles.numberText}>{number}</Text>

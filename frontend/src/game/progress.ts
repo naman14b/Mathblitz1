@@ -29,6 +29,13 @@ export function markPlayedToday(profile: LocalProfile): LocalProfile {
   };
 }
 
+/** Stars for a Sudoku or Maths Puzzle. Hints cap them, so 3 stars means solved alone. */
+export function getPuzzleStars(mistakes: number, hintsUsed: number): 1 | 2 | 3 {
+  if (mistakes === 0 && hintsUsed === 0) return 3;
+  if (mistakes <= 2 && hintsUsed <= 1) return 2;
+  return 1;
+}
+
 /** Adds any badges that this progress has earned. */
 export function withNewBadges(profile: LocalProfile, ctx: AchievementContext = {}): LocalProfile {
   return applyAchievements(profile, checkAchievements(profile, ctx));
