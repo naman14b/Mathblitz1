@@ -61,7 +61,7 @@ export function ComboDisplay({ combo }: ComboDisplayProps) {
   if (combo <= 1 && opacity.value === 0) return null;
 
   return (
-    <Animated.View style={[styles.container, animatedStyle]}>
+    <Animated.View pointerEvents="none" style={[styles.container, animatedStyle]}>
       <Ionicons name="flame" size={28} color={colors.warning} />
       <Text style={[styles.text, { color: colors.warning }]}>
         COMBO x{displayCombo}
