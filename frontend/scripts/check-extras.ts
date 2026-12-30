@@ -2,6 +2,7 @@
 // Checks the weekend boss, stickers, pet and friend codes: npx tsx scripts/check-extras.ts
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { FRIEND_LEVELS } from "../src/game/friendQuestions";
 import { compareFriendResults, decodeFriendCode, encodeFriendCode, FRIEND_QUESTIONS, friendQuestions } from "../src/game/friendChallenge";
 import { buyOutfit, MAX_PET_LEVEL, NEW_PET, petLevel, petStage, toggleOutfit } from "../src/game/pet";
 import { earnSticker, EMPTY_ALBUM, isPagePrizeReady, STICKER_COUNT, STICKER_PAGES, STICKERS_PER_DAY } from "../src/game/stickers";
@@ -47,17 +48,22 @@ assert.equal(toggleOutfit(pet, "medal"), pet, "can't wear what they don't own");
 
 // --- Friend codes ---
 const ages: AgeGroupId[] = ["6-7", "8-10", "11-13", "14-16", "17-20", "21+"];
+const levels = FRIEND_LEVELS.map(({ id }) => id);
 for (const age of ages) {
-  for (const seed of [0, 1, 77_777, 2 ** 17 - 1]) {
-    const result = { score: seed % 11, seconds: seed % 512 };
-    const code = encodeFriendCode({ age, seed }, result);
-    assert.match(code, /^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
-    assert.deepEqual(decodeFriendCode(` ${code.toLowerCase().replace("-", " ")}`), { game: { age, seed }, result });
-    // One wrong letter anywhere is noticed
-    for (let i = 0; i < code.length; i++) {
-      if (code[i] === "-") continue;
-      const typo = code.slice(0, i) + (code[i] === "A" ? "B" : "A") + code.slice(i + 1);
-      assert.equal(typeof decodeFriendCode(typo), "string", typo);
+  for (const level of levels) {
+    for (const seed of [0, 1, 7_777, 2 ** 15 - 1]) {
+      for (const result of [null, { score: seed % 11, seconds: seed % 512 }]) {
+        const game = { age, level, seed };
+        const code = encodeFriendCode(game, result);
+        assert.match(code, /^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
+        assert.deepEqual(decodeFriendCode(` ${code.toLowerCase().replace("-", " ")}`), { game, result });
+        // One wrong letter anywhere is noticed
+        for (let i = 0; i < code.length; i++) {
+          if (code[i] === "-") continue;
+          const typo = code.slice(0, i) + (code[i] === "A" ? "B" : "A") + code.slice(i + 1);
+          assert.equal(typeof decodeFriendCode(typo), "string", typo);
+        }
+      }
     }
   }
 }
@@ -65,17 +71,31 @@ for (const text of ["", "ABCD", "ABCD-EFG0", "ABCD-EFGHJ"]) assert.equal(decodeF
 assert.ok(compareFriendResults({ score: 8, seconds: 90 }, { score: 7, seconds: 10 }) > 0, "score first");
 assert.ok(compareFriendResults({ score: 8, seconds: 40 }, { score: 8, seconds: 50 }) > 0, "then speed");
 
-const questions = ages.map((age) => friendQuestions({ age, seed: 4242 }));
-for (const set of questions) {
-  assert.equal(set.length, FRIEND_QUESTIONS);
-  for (const { options, correct_answer } of set) {
-    assert.equal(new Set(options).size, 4);
-    assert.ok(options.includes(correct_answer));
+/** Works the question out again from its text. */
+function solve(prompt: string): number {
+  const js = (text: string) => text.replace(/(\d+)² − (\d+)²/, "$1*$1-$2*$2").replace(/(\d+)²/, "$1*$1").replace(/(\d+)% of (\d+)/, "$1*$2/100").replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-");
+  const equation = prompt.match(/^If (\d+)x \+ (\d+) = (?:(\d+)x \+ )?(\d+), x = \?$/);
+  if (equation) return (Number(equation[4]) - Number(equation[2])) / (Number(equation[1]) - Number(equation[3] ?? 0));
+  return Function(`return ${js(prompt.replace(" = ?", ""))}`)() as number;
+}
+const questions = ages.flatMap((age) => levels.map((level) => friendQuestions({ age, level, seed: 4242 })));
+for (const age of ages) {
+  for (const level of levels) {
+    for (let seed = 0; seed < 200; seed++) {
+      const set = friendQuestions({ age, level, seed });
+      assert.equal(new Set(set.map(({ prompt }) => prompt)).size, FRIEND_QUESTIONS);
+      for (const { prompt, options, correct_answer } of set) {
+        assert.equal(new Set(options).size, 4);
+        assert.ok(options.includes(correct_answer));
+        assert.equal(String(solve(prompt)), correct_answer, prompt);
+      }
+    }
   }
 }
-assert.deepEqual(friendQuestions({ age: "8-10", seed: 4242 }), questions[1], "the same every time");
-assert.notDeepEqual(friendQuestions({ age: "8-10", seed: 4243 }), questions[1]);
+const game = { age: "8-10", level: "easy", seed: 4242 } as const;
+assert.deepEqual(friendQuestions(game), questions[3], "the same every time");
+assert.notDeepEqual(friendQuestions({ ...game, seed: 4243 }), questions[3]);
 const fingerprint = createHash("sha256").update(JSON.stringify(questions)).digest("hex").slice(0, 16);
-assert.equal(fingerprint, "1c1faa394ea7c712", "The same code now gives other questions, so old and new versions of the app would disagree. Raise CODE_VERSION in friendChallenge.ts, then update this value.");
+assert.equal(fingerprint, "3329588aa1b44227", "The same code now gives other questions, so old and new versions of the app would disagree. Raise CODE_VERSION in friendChallenge.ts, then update this value.");
 
 console.log("Weekend boss, sticker, pet and friend code checks passed");
