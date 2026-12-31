@@ -19,7 +19,7 @@ type Props = {
 
 /** One row on Home. The week of gifts opens in a dialog, by itself once a day. */
 export function DailyGiftCard({ profile, isActive, onOpenGift, onSetReminder }: Props) {
-  const { isNight } = useTheme();
+  const { colors, isNight } = useTheme();
   const styles = useStyles();
   const [openedByPlayer, setOpenedByPlayer] = useState(false);
   const [closedOn, setClosedOn] = useState<string | null>(null);
@@ -105,8 +105,17 @@ export function DailyGiftCard({ profile, isActive, onOpenGift, onSetReminder }: 
                   {`Remind me every day at ${formatHour(DEFAULT_REMINDER_HOUR)}`}
                 </SoftButton>
               )}
-              <SoftButton testID="gift-close" onPress={close}>Close</SoftButton>
             </ScrollView>
+            {/* Outside the scroll area, so it always stays in the corner */}
+            <Pressable
+              testID="gift-close"
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              onPress={close}
+              style={({ pressed }) => [styles.close, pressed && { opacity: 0.6 }]}
+            >
+              <Ionicons name="close" size={22} color={colors.onSurface} />
+            </Pressable>
           </View>
         </View>
       </Modal>
@@ -128,6 +137,7 @@ const useStyles = makeStyles((colors) => ({
   // Night surfaces are see-through, which makes a dialog hard to read
   dialogNight: { backgroundColor: "#0B1120" },
   dialogContent: { padding: 20, gap: 12 },
+  close: { position: "absolute", top: 10, right: 10, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   dialogTitle: { color: colors.onSurface, fontSize: 20, fontWeight: "900" },
   week: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   day: { flexGrow: 1, flexBasis: "22%", alignItems: "center", gap: 2, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surfaceSecondary, paddingVertical: 8 },
