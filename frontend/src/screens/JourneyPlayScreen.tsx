@@ -16,7 +16,7 @@ import { getPlayerId } from "@/src/game/playerId";
 import { recordQuestEvent } from "@/src/game/questStore";
 import { playSound } from "@/src/game/sounds";
 import { LocalProfile, QuestionAttempt } from "@/src/game/types";
-import { REWARDED_ADS_AVAILABLE, showRewardedAd } from "@/src/services/ads";
+import { REWARDED_ADS_AVAILABLE, showInterstitialAd, showRewardedAd } from "@/src/services/ads";
 import { CARD_EDGE, GOLD, INK, PLAY, PLAY_EDGE, RED, SOFT_INK } from "../game/journey/components/kingdomStyle";
 import { SceneBackground } from "../game/journey/components/SceneBackground";
 import { HelperId } from "../game/journey/kingdomRules";
@@ -130,7 +130,6 @@ function Round({ levelId, profile, onUpdateProfile, onBackToMap, onNavigateToLev
         totalQuestions: total,
         timeTakenSeconds: taken,
       });
-      setResult(resultData);
       if (resultData.completed) void recordQuestEvent({ type: "kingdom" });
       if (xpDelta > 0 || tokensDelta > 0) {
         onUpdateProfile((prev) => ({
@@ -139,6 +138,8 @@ function Round({ levelId, profile, onUpdateProfile, onBackToMap, onNavigateToLev
           tokens: (Number.isFinite(prev.tokens) ? prev.tokens : 0) + (Number.isFinite(tokensDelta) ? tokensDelta : 0),
         }));
       }
+      await showInterstitialAd();
+      setResult(resultData);
     } catch (err) {
       console.error("[JourneyPlayScreen] Could not save the result:", err);
       onBackToMap();

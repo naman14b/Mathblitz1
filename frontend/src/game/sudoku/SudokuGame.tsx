@@ -28,6 +28,7 @@ import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
 import { BlitzEnergyBar } from "@/src/components/BlitzEnergyBar";
 import { preloadRewardedAd, REWARDED_ADS_AVAILABLE, showRewardedAd, showRewardedInterstitialAd } from "@/src/services/ads";
+import { useAfterAdBreak } from "@/src/services/useAfterAdBreak";
 
 type SudokuGameProps = {
     profile: LocalProfile;
@@ -63,7 +64,21 @@ export function SudokuGame({
     const [selected, setSelected] = useState<[number, number] | null>(null);
     const [mistakes, setMistakes] = useState(0);
     const [hintsUsed, setHintsUsed] = useState(0);
-    const [secondsLeft, setSecondsLeft] = useState(0);
+    const timeLimit = useMemo(() => {
+        switch (difficulty) {
+            case "easy":
+                return 600;
+            case "medium":
+                return 720;
+            case "hard":
+                return 900;
+            case "expert":
+                return 1080;
+            case "evil":
+                return 1200;
+        }
+    }, [difficulty]);
+    const [secondsLeft, setSecondsLeft] = useState<number>(timeLimit);
     const [mistakeCell, setMistakeCell] = useState<[number, number] | null>(null);
     const [paceNotice, setPaceNotice] = useState("");
 
@@ -105,21 +120,6 @@ export function SudokuGame({
         };
     });
 
-    const timeLimit = useMemo(() => {
-        switch (difficulty) {
-            case "easy":
-                return 600;
-            case "medium":
-                return 720;
-            case "hard":
-                return 900;
-            case "expert":
-                return 1080;
-            case "evil":
-                return 1200;
-        }
-    }, [difficulty]);
-
     const [hasWon, setHasWon] = useState(false);
     const [finalElapsed, setFinalElapsed] = useState(0);
     const [isWatchingAd, setIsWatchingAd] = useState(false);
@@ -134,6 +134,7 @@ export function SudokuGame({
 
     // An ad for a hint pauses the game, so it costs no time and the board can't change under it
     const isTimerRunning = secondsLeft > 0 && !hasWon && !isWatchingAd;
+    const showResult = useAfterAdBreak(hasWon || secondsLeft === 0);
 
     useEffect(() => {
         if (!isTimerRunning) return;
@@ -352,7 +353,7 @@ export function SudokuGame({
             ) : null}
 
             {/* Victory Screen */}
-            {hasWon ? (
+            {hasWon && showResult ? (
                 <View style={styles.modalOverlay}>
                     <View style={styles.endCard}>
                         {/* Trophy Icon */}
@@ -421,7 +422,7 @@ export function SudokuGame({
                         </View>
                     </View>
                 </View>
-            ) : secondsLeft === 0 ? (
+            ) : secondsLeft === 0 && showResult ? (
                 /* Defeat / Time's Up Screen */
                 <View style={styles.modalOverlay}>
                     <View style={[styles.endCard, styles.defeatCard]}>

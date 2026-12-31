@@ -22,6 +22,7 @@ import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { ComboDisplay } from "@/src/components/ComboDisplay";
 import { BlitzEnergyBar } from "@/src/components/BlitzEnergyBar";
 import { preloadRewardedAd, REWARDED_ADS_AVAILABLE, showRewardedAd } from "@/src/services/ads";
+import { useAfterAdBreak } from "@/src/services/useAfterAdBreak";
 
 type MathsPuzzleGameProps = {
     profile: LocalProfile;
@@ -97,6 +98,7 @@ export function MathsPuzzleGame({
 
     // An ad for a hint pauses the game, so it costs no time and the board can't change under it
     const isTimerRunning = secondsLeft > 0 && !hasWon && !isWatchingAd;
+    const showResult = useAfterAdBreak(hasWon || secondsLeft === 0);
 
     useEffect(() => {
         if (!isTimerRunning) return;
@@ -336,7 +338,7 @@ export function MathsPuzzleGame({
             ) : null}
 
             {/* Victory Screen */}
-            {hasWon ? (
+            {hasWon && showResult ? (
                 <View style={styles.modalOverlay}>
                     <View style={styles.endCard}>
                         {/* Trophy Icon */}
@@ -411,7 +413,7 @@ export function MathsPuzzleGame({
                         </View>
                     </View>
                 </View>
-            ) : secondsLeft === 0 ? (
+            ) : secondsLeft === 0 && showResult ? (
                 /* Defeat / Time's Up Screen */
                 <View style={styles.modalOverlay}>
                     <View style={[styles.endCard, styles.defeatCard]}>

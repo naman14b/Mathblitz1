@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// Checks the weekend boss, stickers, pet and friend codes: npx tsx scripts/check-extras.ts
+// Checks the weekend boss, stickers, pet, friend codes and ad interval: npx tsx scripts/check-extras.ts
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { FRIEND_LEVELS } from "../src/game/friendQuestions";
@@ -8,6 +8,7 @@ import { buyOutfit, MAX_PET_LEVEL, NEW_PET, petLevel, petStage, toggleOutfit } f
 import { earnSticker, EMPTY_ALBUM, isPagePrizeReady, STICKER_COUNT, STICKER_PAGES, STICKERS_PER_DAY } from "../src/game/stickers";
 import { shownWeekend, weekendBadge, weekendBadgeById, weekendBoss, weekendKey } from "../src/game/weekendEvent";
 import type { AgeGroupId } from "../src/game/types";
+import { createAdInterval } from "../src/services/adInterval";
 
 // --- Weekend boss ---
 assert.equal(weekendKey(new Date(2026, 11, 30, 12)), null, "Wednesday");
@@ -98,4 +99,15 @@ assert.notDeepEqual(friendQuestions({ ...game, seed: 4243 }), questions[3]);
 const fingerprint = createHash("sha256").update(JSON.stringify(questions)).digest("hex").slice(0, 16);
 assert.equal(fingerprint, "3329588aa1b44227", "The same code now gives other questions, so old and new versions of the app would disagree. Raise CODE_VERSION in friendChallenge.ts, then update this value.");
 
-console.log("Weekend boss, sticker, pet and friend code checks passed");
+// --- Full-screen ad interval ---
+let clock = 0;
+const interval = createAdInterval(180_000, () => clock);
+assert.equal(interval.isDue(), false, "no ad at launch");
+clock = 179_999;
+assert.equal(interval.isDue(), false);
+clock = 180_000;
+assert.equal(interval.isDue(), true);
+interval.restart();
+assert.equal(interval.isDue(), false, "never two in a row");
+
+console.log("Weekend boss, sticker, pet, friend code and ad interval checks passed");

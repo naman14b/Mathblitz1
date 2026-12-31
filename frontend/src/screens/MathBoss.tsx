@@ -16,6 +16,7 @@ import { BossQuestion } from "@/src/api/types";
 import { createQuestionSet } from "@/src/game/engine";
 import { PrimaryButton, SoftButton } from "@/src/components/ui";
 import { playSound } from "@/src/game/sounds";
+import { showInterstitialAd } from "@/src/services/ads";
 import { elapsedMs, recordForCoach } from "@/src/game/coachRecording";
 import { AgeGroupId, LocalProfile, QuestionAttempt } from "@/src/game/types";
 import { ComboCelebration } from "@/src/components/ComboCelebration";
@@ -157,6 +158,7 @@ export function MathBossScreen({ profile, onComplete, onLeave, weekend }: MathBo
     if (phase === "battle") questionStartedRef.current = Date.now();
   }, [phase, questionIndex]);
 
+  const isOverRef = useRef(false);
   const finishBattleRef = useRef<(finalCorrect: number, totalAnswered: number) => void>(() => {});
 
   // Timer loop in battle phase
@@ -236,12 +238,14 @@ export function MathBossScreen({ profile, onComplete, onLeave, weekend }: MathBo
 
   const finishBattle = async (finalCorrect: number, totalAnswered: number) => {
     // Time can run out just after the last answer, and only the first ending counts
-    if (phase !== "battle") return;
+    if (phase !== "battle" || isOverRef.current) return;
+    isOverRef.current = true;
     const total = challenge?.questions.length || 20;
     const won = finalCorrect >= Math.ceil(total * 0.55); // 11 out of 20 to win
 
     recordForCoach(profile, attemptsRef.current, "boss");
     attemptsRef.current = [];
+    await showInterstitialAd();
 
     // Play sounds
     if (won) {
