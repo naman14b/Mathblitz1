@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useReducer, useState } from "react";
 import { AppState, Modal, Pressable, ScrollView, Text, View } from "react-native";
-import { PrimaryButton, SoftButton } from "@/src/components/ui";
+import { DialogClose, PrimaryButton, SoftButton } from "@/src/components/ui";
 import { DAILY_GIFTS, isGiftReady, nextGiftIndex } from "@/src/game/dailyGift";
 import { DEFAULT_REMINDER_HOUR, formatHour } from "@/src/game/reminderPlan";
 import { playSound } from "@/src/game/sounds";
@@ -105,8 +105,8 @@ export function DailyGiftCard({ profile, isActive, onOpenGift, onSetReminder }: 
                   {`Remind me every day at ${formatHour(DEFAULT_REMINDER_HOUR)}`}
                 </SoftButton>
               )}
-              <SoftButton testID="gift-close" onPress={close}>Close</SoftButton>
             </ScrollView>
+            <DialogClose testID="gift-close" onPress={close} />
           </View>
         </View>
       </Modal>
