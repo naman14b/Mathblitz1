@@ -1,41 +1,40 @@
 /**
- * FunGanit Kingdom - Journey Play Screen
- * Features 3-Lives mechanic, competitive timers, and "Watch Ad to Revive (+30s & +1 Life)" second chance recovery.
+ * FunGanit Kingdom - one level: hearts, clock, helpers and the round's result.
+ * What the player does in the level is in the boards, in game/journey/play.
  */
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
-import {
-  StyleSheet,
-  Text,
-  View,
-  Pressable,
-  Modal,
-  ActivityIndicator,
-} from "react-native";
-import { Image as ExpoImage } from "expo-image";
+import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "@/src/utils/haptics";
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-} from "react-native-reanimated";
-import { JourneyLevelDef, JourneyQuestion, LevelResultData, JourneyAnswerRecord } from "../game/journey/types";
-import { getPlayerId } from "@/src/game/playerId";
-import { getLevelDef, getWorldForLevel } from "../game/journey/worlds";
-import { JourneyQuestionEngine } from "../game/journey/questionEngine";
-import { submitLocalLevelResult } from "../game/journey/storage";
-import { JourneyLevelCompleteModal } from "./JourneyLevelCompleteModal";
 import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
+import { elapsedMs, recordForCoach } from "@/src/game/coachRecording";
+import { useCollection } from "@/src/game/collectionStore";
+import { getPlayerId } from "@/src/game/playerId";
 import { recordQuestEvent } from "@/src/game/questStore";
 import { playSound } from "@/src/game/sounds";
 import { LocalProfile, QuestionAttempt } from "@/src/game/types";
-import { getLevelImage } from "@/src/game/levelAssets";
 import { REWARDED_ADS_AVAILABLE, showRewardedAd } from "@/src/services/ads";
-import { elapsedMs, recordForCoach } from "@/src/game/coachRecording";
+import { CARD_EDGE, GOLD, INK, PLAY, PLAY_EDGE, RED, SOFT_INK } from "../game/journey/components/kingdomStyle";
+import { SceneBackground } from "../game/journey/components/SceneBackground";
+import { HelperId } from "../game/journey/kingdomRules";
+import { MODE_INFO, playsToGoal, scoreRound } from "../game/journey/levelModes";
+import { CatchBoard } from "../game/journey/play/CatchBoard";
+import { HelperBar } from "../game/journey/play/HelperBar";
+import { MatchBoard } from "../game/journey/play/MatchBoard";
+import { PopBoard } from "../game/journey/play/PopBoard";
+import { QuizBoard } from "../game/journey/play/QuizBoard";
+import { questionsFor } from "../game/journey/levelQuestions";
+import { submitLocalLevelResult } from "../game/journey/storage";
+import { JourneyAnswerRecord, JourneyQuestion, LevelResultData } from "../game/journey/types";
+import { getLevelDef, getWorldForLevel } from "../game/journey/worlds";
+import { JourneyLevelCompleteModal } from "./JourneyLevelCompleteModal";
+
+const HEARTS = 3;
+const REVIVE_SECONDS = 30;
+const FREEZE_SECONDS = 8;
 
 interface JourneyPlayScreenProps {
   levelId: number;
@@ -45,250 +44,195 @@ interface JourneyPlayScreenProps {
   onNavigateToLevel: (nextLevelId: number) => void;
 }
 
-export function JourneyPlayScreen({
-  levelId,
-  profile,
-  onUpdateProfile,
-  onBackToMap,
-  onNavigateToLevel,
-}: JourneyPlayScreenProps) {
+/** Plays a level. Each try is a new Round, so that nothing is left over from the last one. */
+export function JourneyPlayScreen(props: JourneyPlayScreenProps) {
+  const [attempt, setAttempt] = useState(1);
+  return <Round key={`${props.levelId}-${attempt}`} {...props} onReplay={() => setAttempt((n) => n + 1)} />;
+}
+
+type Play = { right: number; mistakes: number; hearts: number; score: number; combo: number };
+type PlayAction = { type: "answer"; isRight: boolean } | { type: "heart" };
+
+function play(state: Play, action: PlayAction): Play {
+  if (action.type === "heart") return { ...state, hearts: Math.min(HEARTS, state.hearts + 1) };
+  if (!action.isRight) return { ...state, mistakes: state.mistakes + 1, hearts: Math.max(0, state.hearts - 1), combo: 0 };
+  const combo = state.combo + 1;
+  return { ...state, right: state.right + 1, combo, score: state.score + 100 + combo * 20 };
+}
+
+type Clock = { left: number; taken: number; frozen: number };
+type ClockAction = "tick" | "freeze" | "revive";
+
+function runClock(clock: Clock, action: ClockAction): Clock {
+  if (action === "freeze") return { ...clock, frozen: FREEZE_SECONDS };
+  if (action === "revive") return { ...clock, left: clock.left + REVIVE_SECONDS };
+  if (clock.frozen > 0) return { ...clock, frozen: clock.frozen - 1 };
+  return { ...clock, left: Math.max(0, clock.left - 1), taken: clock.taken + 1 };
+}
+
+function Round({ levelId, profile, onUpdateProfile, onBackToMap, onNavigateToLevel, onReplay }: JourneyPlayScreenProps & { onReplay: () => void }) {
   const insets = useSafeAreaInsets();
-  const levelDef = getLevelDef(levelId);
+  const level = getLevelDef(levelId);
+  const mode = level.mode ?? "quiz";
   const world = getWorldForLevel(levelId);
-  const isBoss = levelDef.levelType === "boss";
-  const levelThemeImage = getLevelImage(levelDef.id);
+  const { pet } = useCollection();
+  const [petXpBefore] = useState(pet.xp);
 
-  const [questions, setQuestions] = useState<JourneyQuestion[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
-  const [answerRecords, setAnswerRecords] = useState<JourneyAnswerRecord[]>([]);
-  const [isAnswered, setIsAnswered] = useState(false);
-  const [correctCount, setCorrectCount] = useState(0);
-  const [score, setScore] = useState(0);
-  const [combo, setCombo] = useState(0);
-  const [lives, setLives] = useState(3);
-  const [timeRemaining, setTimeRemaining] = useState(levelDef.timeLimitSeconds);
-  const [timeTaken, setTimeTaken] = useState(0);
-  const [isGameOver, setIsGameOver] = useState(false);
-  const [resultData, setResultData] = useState<LevelResultData | null>(null);
-  const [bossDialogue, setBossDialogue] = useState(
-    isBoss && levelDef.boss ? levelDef.boss.introDialogue : ""
-  );
-
-  // Revive & Ad Watch state
-  const [showReviveModal, setShowReviveModal] = useState(false);
-  const [reviveReason, setReviveReason] = useState<"timeout" | "lives">("timeout");
+  const [questions] = useState(() => questionsFor(level));
+  const goal = questions.length > 0 ? questions.length : level.questionCount;
+  const [round, dispatch] = useReducer(play, { right: 0, mistakes: 0, hearts: HEARTS, score: 0, combo: 0 });
+  const [clock, tick] = useReducer(runClock, { left: level.timeLimitSeconds, taken: 0, frozen: 0 });
+  const [stage, setStage] = useState<"playing" | "revive" | "over">("playing");
+  const [reviveReason, setReviveReason] = useState<"time" | "hearts">("time");
+  const [hasRevived, setHasRevived] = useState(false);
   const [isLoadingAd, setIsLoadingAd] = useState(false);
-  const [hasUsedRevive, setHasUsedRevive] = useState(false);
-
-  // Synchronized refs to eliminate race conditions and stale closures
-  const correctCountRef = useRef(0);
-  const scoreRef = useRef(0);
-  const timeTakenRef = useRef(0);
-  const comboRef = useRef(0);
-  const livesRef = useRef(3);
-  const isGameOverRef = useRef(false);
-  const hasUsedReviveRef = useRef(false);
+  const [isBuying, setIsBuying] = useState(false);
+  const [hints, setHints] = useState(0);
+  const [hintedAt, setHintedAt] = useState(-1);
+  const [records, setRecords] = useState<JourneyAnswerRecord[]>([]);
+  const [asked, setAsked] = useState<JourneyQuestion[]>([]);
+  const [result, setResult] = useState<LevelResultData | null>(null);
 
   // Answers for the Coach, saved when the level ends
   const attemptsRef = useRef<QuestionAttempt[]>([]);
-  const questionStartedRef = useRef(0);
+  const lastAnswerRef = useRef(0);
   useEffect(() => {
-    questionStartedRef.current = Date.now();
-  }, [currentIndex, questions]);
-
-  // Boss health tracker
-  const [bossHealth, setBossHealth] = useState(levelDef.questionCount);
-
-  const timerRef = useRef<any>(null);
-  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-
-  const scheduleTimeout = (fn: () => void, ms: number) => {
-    const id = setTimeout(() => {
-      timeoutsRef.current = timeoutsRef.current.filter((t) => t !== id);
-      fn();
-    }, ms);
-    timeoutsRef.current.push(id);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-      timeoutsRef.current.forEach(clearTimeout);
-      timeoutsRef.current = [];
-    };
+    lastAnswerRef.current = Date.now();
   }, []);
 
-  const handleRestartLevel = useCallback(() => {
-    const generated = JourneyQuestionEngine.generateQuestionsForLevel(levelId);
-    setQuestions(generated);
-    setCurrentIndex(0);
-    setCorrectCount(0);
-    setScore(0);
-    setCombo(0);
-    setLives(3);
-    setTimeRemaining(levelDef.timeLimitSeconds);
-    setTimeTaken(0);
-    setIsGameOver(false);
-    setResultData(null);
-    setSelectedChoiceId(null);
-    setAnswerRecords([]);
-    setIsAnswered(false);
-    setBossHealth(generated.length);
-    setShowReviveModal(false);
-    setIsLoadingAd(false);
-    setHasUsedRevive(false);
+  const answered = round.right + round.mistakes;
+  const isWon = playsToGoal(mode) && round.right >= goal;
+  const isDone = isWon || (!playsToGoal(mode) && answered >= goal);
+  const isLost = !isDone && (round.hearts === 0 || clock.left === 0);
+  const isRunning = stage === "playing" && !isDone && !isLost && !isBuying;
 
+  useEffect(() => {
+    if (!isRunning) return;
+    const timer = setInterval(() => tick("tick"), 1000);
+    return () => clearInterval(timer);
+  }, [isRunning]);
+
+  const isFinishingRef = useRef(false);
+  const taken = clock.taken;
+  const finish = useCallback(async () => {
+    if (isFinishingRef.current) return;
+    isFinishingRef.current = true;
+    setStage("over");
+    recordForCoach(profile, attemptsRef.current, "kingdom");
     attemptsRef.current = [];
-    correctCountRef.current = 0;
-    scoreRef.current = 0;
-    timeTakenRef.current = 0;
-    comboRef.current = 0;
-    livesRef.current = 3;
-    isGameOverRef.current = false;
-    hasUsedReviveRef.current = false;
-  }, [levelId, levelDef.timeLimitSeconds]);
 
-  // Initialize questions on level change
-  useEffect(() => {
-    handleRestartLevel();
-  }, [levelId, handleRestartLevel]);
-
-  const handleFinishLevel = useCallback(
-    async (finalCorrect?: number, finalScore?: number, finalTime?: number) => {
-      if (isGameOverRef.current) return;
-      isGameOverRef.current = true;
-      setIsGameOver(true);
-      setShowReviveModal(false);
-      setIsLoadingAd(false);
-      if (timerRef.current) clearInterval(timerRef.current);
-      recordForCoach(profile, attemptsRef.current, "kingdom");
-      attemptsRef.current = [];
-
-      const resolvedCorrect = typeof finalCorrect === "number" ? finalCorrect : correctCountRef.current;
-      const resolvedScore = typeof finalScore === "number" ? finalScore : scoreRef.current;
-      const resolvedTime = typeof finalTime === "number" ? finalTime : timeTakenRef.current;
-
-      try {
-        const playerId = getPlayerId();
-        const { resultData: res, xpDelta, tokensDelta } = await submitLocalLevelResult(playerId, {
-          levelId,
-          score: resolvedScore,
-          correctAnswers: resolvedCorrect,
-          totalQuestions: questions.length,
-          timeTakenSeconds: resolvedTime,
-        });
-
-        setResultData(res);
-        if (res.completed) void recordQuestEvent({ type: "kingdom" });
-
-        // Apply tokens and XP delta to profile
-        if (xpDelta > 0 || tokensDelta > 0) {
-          onUpdateProfile((prev) => ({
-            ...prev,
-            totalXp: (Number.isFinite(prev.totalXp) ? prev.totalXp : 0) + (Number.isFinite(xpDelta) ? xpDelta : 0),
-            tokens: (Number.isFinite(prev.tokens) ? prev.tokens : 0) + (Number.isFinite(tokensDelta) ? tokensDelta : 0),
-          }));
-        }
-      } catch (err) {
-        console.error("[JourneyPlayScreen] Error in handleFinishLevel:", err);
-        setResultData({
-          levelId,
-          worldId: world.id,
-          completed: true,
-          score: resolvedScore,
-          stars: 1,
-          correctAnswers: resolvedCorrect,
-          totalQuestions: questions.length || 5,
-          timeTakenSeconds: resolvedTime,
-          accuracy: questions.length > 0 ? resolvedCorrect / questions.length : 1,
-          isReplay: false,
-          isNewBestScore: false,
-          isNewBestTime: false,
-          isFirstCompletion: false,
-          unlockedNextLevel: true,
-          unlockedNextWorld: false,
-          xpEarned: 50,
-          tokensEarned: 5,
-        });
+    const { correct, total } = scoreRound(mode, goal, round.right, round.mistakes);
+    try {
+      const { resultData, xpDelta, tokensDelta } = await submitLocalLevelResult(getPlayerId(), {
+        levelId,
+        score: round.score,
+        correctAnswers: correct,
+        totalQuestions: total,
+        timeTakenSeconds: taken,
+      });
+      setResult(resultData);
+      if (resultData.completed) void recordQuestEvent({ type: "kingdom" });
+      if (xpDelta > 0 || tokensDelta > 0) {
+        onUpdateProfile((prev) => ({
+          ...prev,
+          totalXp: (Number.isFinite(prev.totalXp) ? prev.totalXp : 0) + (Number.isFinite(xpDelta) ? xpDelta : 0),
+          tokens: (Number.isFinite(prev.tokens) ? prev.tokens : 0) + (Number.isFinite(tokensDelta) ? tokensDelta : 0),
+        }));
       }
-    },
-    [profile, levelId, world.id, questions.length, onUpdateProfile]
-  );
+    } catch (err) {
+      console.error("[JourneyPlayScreen] Could not save the result:", err);
+      onBackToMap();
+    }
+  }, [profile, mode, goal, round, taken, levelId, onUpdateProfile, onBackToMap, setStage, setResult]);
 
-  // Trigger Revive Modal or Level End
-  const handleTriggerDefeatOrRevive = useCallback(
-    (reason: "timeout" | "lives") => {
-      if (timerRef.current) clearInterval(timerRef.current);
-
-      if (!hasUsedReviveRef.current && REWARDED_ADS_AVAILABLE) {
-        setReviveReason(reason);
-        setShowReviveModal(true);
+  // The round ends a moment after the last answer, so that its effect can be seen
+  const endRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    endRef.current = () => {
+      if (isLost && !hasRevived && REWARDED_ADS_AVAILABLE) {
+        setReviveReason(round.hearts === 0 ? "hearts" : "time");
+        setStage("revive");
       } else {
-        handleFinishLevel();
+        void finish();
       }
-    },
-    [handleFinishLevel]
-  );
-
-  // Main countdown timer
-  useEffect(() => {
-    if (isGameOver || showReviveModal || isLoadingAd || questions.length === 0) return;
-
-    timerRef.current = setInterval(() => {
-      setTimeRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(timerRef.current!);
-          handleTriggerDefeatOrRevive("timeout");
-          return 0;
-        }
-        return prev - 1;
-      });
-      setTimeTaken((prev) => {
-        const next = prev + 1;
-        timeTakenRef.current = next;
-        return next;
-      });
-    }, 1000);
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [isGameOver, showReviveModal, isLoadingAd, questions.length, handleTriggerDefeatOrRevive]);
+  });
+  useEffect(() => {
+    if (stage !== "playing" || !(isDone || isLost)) return;
+    const timer = setTimeout(() => endRef.current(), isWon ? 1150 : 900);
+    return () => clearTimeout(timer);
+  }, [stage, isDone, isLost, isWon]);
 
-  // Handle Watch Ad to Continue with +30 Seconds
-  const handleStartWatchAd = async () => {
-    if (isLoadingAd || hasUsedReviveRef.current) return;
+  const handleAnswer = (question: JourneyQuestion, choiceId: string) => {
+    if (!isRunning) return;
+    const choice = question.choices.find((item) => item.id === choiceId);
+    const isRight = choice !== undefined && String(choice.value) === String(question.correctAnswer);
+    const rightLabel = question.choices.find((item) => String(item.value) === String(question.correctAnswer))?.label ?? String(question.correctAnswer);
+
+    dispatch({ type: "answer", isRight });
+    playSound(!isRight ? "wrong" : mode === "pop" ? "pop" : "correct");
+    if (isRight) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    else Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+
+    if (questions.length === 0) setAsked((all) => [...all, question]);
+    // A ball that nobody caught stays "Not answered" in the review
+    if (choice) {
+      setRecords((all) => [
+        ...all,
+        {
+          questionId: question.id,
+          prompt: question.prompt,
+          choices: question.choices,
+          correctAnswer: question.correctAnswer,
+          explanation: question.explanation,
+          selectedChoiceId: choice.id,
+          selectedValue: choice.value,
+          selectedLabel: choice.label,
+          isCorrect: isRight,
+        },
+      ]);
+    }
+    attemptsRef.current.push({
+      prompt: question.prompt,
+      player_answer: choice?.label ?? "",
+      correct_answer: rightLabel,
+      is_correct: isRight,
+      topic: question.concept,
+      subtopic: question.subtopic,
+      difficulty: question.cognitiveLoadScore,
+      response_time_ms: elapsedMs(lastAnswerRef.current),
+      game_mode: "kingdom",
+      timestamp: new Date().toISOString(),
+    });
+    lastAnswerRef.current = Date.now();
+  };
+
+  const useHelper = (id: HelperId) => {
+    playSound("tick");
+    if (id === "freeze") tick("freeze");
+    if (id === "heart") dispatch({ type: "heart" });
+    if (id === "hint") {
+      setHints((n) => n + 1);
+      setHintedAt(answered);
+    }
+  };
+
+  const watchAd = async () => {
+    if (isLoadingAd || hasRevived) return;
     setIsLoadingAd(true);
-
     try {
       let rewardEarned = false;
       const success = await showRewardedAd(() => {
         rewardEarned = true;
       });
-
+      // Without a finished ad there is no second chance
       if (success && rewardEarned) {
-        // Anti-abuse: Allowed only ONCE per level attempt
-        hasUsedReviveRef.current = true;
-        setHasUsedRevive(true);
-        setShowReviveModal(false);
-
-        // Exactly 30 additional seconds
-        setTimeRemaining((prev) => prev + 30);
-
-        // If level failed from running out of lives, grant 1 life buffer back so player can continue
-        if (livesRef.current <= 0) {
-          livesRef.current = 1;
-          setLives(1);
-        }
-
-        setIsAnswered(false);
-        setSelectedChoiceId(null);
+        setHasRevived(true);
+        tick("revive");
+        if (round.hearts === 0) dispatch({ type: "heart" });
+        setStage("playing");
         playSound("levelup");
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      } else {
-        // If player closes, skips, fails to load, fails to show, or no EARNED_REWARD:
-        // Give NO extra time, do NOT resume the level, leave failure state intact.
       }
     } catch (err) {
       console.log("[Kingdom] Rewarded ad continue exception:", err);
@@ -297,345 +241,94 @@ export function JourneyPlayScreen({
     }
   };
 
-  const currentQ = questions[currentIndex];
-
-  const handleSelectChoice = (choiceId: string, choiceValue: string | number) => {
-    if (isAnswered || isGameOver || showReviveModal || isLoadingAd || !currentQ) return;
-
-    setSelectedChoiceId(choiceId);
-    setIsAnswered(true);
-
-    const isCorrect = String(choiceValue) === String(currentQ.correctAnswer);
-    const chosenChoice = currentQ.choices.find((c) => c.id === choiceId);
-    setAnswerRecords((prev) => [
-      ...prev,
-      {
-        questionId: currentQ.id,
-        prompt: currentQ.prompt,
-        choices: currentQ.choices,
-        correctAnswer: currentQ.correctAnswer,
-        explanation: currentQ.explanation,
-        selectedChoiceId: choiceId,
-        selectedValue: choiceValue,
-        selectedLabel: chosenChoice?.label ?? String(choiceValue),
-        isCorrect,
-      },
-    ]);
-
-    attemptsRef.current.push({
-      prompt: currentQ.prompt,
-      player_answer: chosenChoice?.label ?? String(choiceValue),
-      correct_answer: currentQ.choices.find((c) => String(c.value) === String(currentQ.correctAnswer))?.label ?? String(currentQ.correctAnswer),
-      is_correct: isCorrect,
-      topic: currentQ.concept,
-      subtopic: currentQ.subtopic,
-      difficulty: currentQ.cognitiveLoadScore,
-      response_time_ms: elapsedMs(questionStartedRef.current),
-      game_mode: "kingdom",
-      timestamp: new Date().toISOString(),
-    });
-
-    let nextCorrect = correctCountRef.current;
-    let nextScore = scoreRef.current;
-    let nextCombo = comboRef.current;
-
-    if (isCorrect) {
-      playSound("correct");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      nextCorrect += 1;
-      nextCombo += 1;
-      const pointsEarned = 100 + nextCombo * 20;
-      nextScore += pointsEarned;
-
-      correctCountRef.current = nextCorrect;
-      comboRef.current = nextCombo;
-      scoreRef.current = nextScore;
-
-      setCorrectCount(nextCorrect);
-      setCombo(nextCombo);
-      setScore(nextScore);
-
-      if (isBoss) {
-        setBossHealth((bh) => Math.max(0, bh - 1));
-        setBossDialogue("Arrgh! That calculation was sharp!");
-      }
-
-      // Move to next question after delay
-      scheduleTimeout(() => {
-        if (currentIndex + 1 < questions.length) {
-          setCurrentIndex((i) => i + 1);
-          setSelectedChoiceId(null);
-          setIsAnswered(false);
-        } else {
-          handleFinishLevel(nextCorrect, nextScore, timeTakenRef.current);
-        }
-      }, 700);
-    } else {
-      playSound("wrong");
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-      nextCombo = 0;
-      comboRef.current = 0;
-      setCombo(0);
-
-      const nextLives = Math.max(0, livesRef.current - 1);
-      livesRef.current = nextLives;
-      setLives(nextLives);
-
-      if (isBoss) {
-        setBossDialogue("Ha! The Guardian's math remains unyielding!");
-      }
-
-      if (nextLives <= 0) {
-        scheduleTimeout(() => {
-          handleTriggerDefeatOrRevive("lives");
-        }, 600);
-      } else {
-        // Move to next question after short delay
-        scheduleTimeout(() => {
-          if (currentIndex + 1 < questions.length) {
-            setCurrentIndex((i) => i + 1);
-            setSelectedChoiceId(null);
-            setIsAnswered(false);
-          } else {
-            handleFinishLevel(nextCorrect, nextScore, timeTakenRef.current);
-          }
-        }, 700);
-      }
-    }
-  };
-
-  if (!currentQ && !isGameOver) {
-    return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
-        <Text style={styles.loadingText}>Loading Kingdom Level...</Text>
-      </View>
-    );
-  }
-
-  const progressPercent = questions.length > 0 ? ((currentIndex + 1) / questions.length) * 100 : 0;
-  const timePercent = (timeRemaining / levelDef.timeLimitSeconds) * 100;
+  const board = { level, paused: !isRunning, hints, onAnswer: handleAnswer };
+  const progress = playsToGoal(mode) ? round.right : answered;
+  const isShort = clock.left <= 10 && clock.frozen === 0;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <GameBackGuard onLeave={onBackToMap} onBackWhenOver={isGameOver || showReviveModal ? onBackToMap : undefined} />
-      <ComboCelebration combo={combo} />
-      {/* Level Theme Artwork Background */}
-      <ExpoImage
-        source={levelThemeImage}
-        style={styles.backgroundImage}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-      />
-      <View style={styles.darkBackdropOverlay} />
+    <View style={[styles.container, { paddingTop: insets.top + 6, paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <GameBackGuard onLeave={onBackToMap} onBackWhenOver={stage === "playing" ? undefined : onBackToMap} />
+      <SceneBackground worldNumber={world.worldNumber} moving={false} dim={0.4} />
+      <ComboCelebration combo={round.combo} />
 
-      {/* Top Header */}
       <View style={styles.header}>
-        <Pressable onPress={onBackToMap} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color="#F8FAFC" />
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to the map" onPress={onBackToMap} style={styles.back}>
+          <Ionicons name="arrow-back" size={22} color={INK} />
         </Pressable>
-
-        <View style={styles.levelInfo}>
-          <Text style={styles.realmLabel}>{world.name.toUpperCase()}</Text>
-          <Text style={styles.levelTitleText}>Level {levelDef.id}: {levelDef.title}</Text>
-        </View>
-
-        {/* Lives & Score Group */}
-        <View style={styles.headerRightGroup}>
-          {/* 3 Lives Hearts */}
-          <View style={styles.livesBadge}>
-            {[1, 2, 3].map((heartIndex) => (
-              <Text
-                key={heartIndex}
-                style={[
-                  styles.heartIcon,
-                  heartIndex > lives && styles.heartLost,
-                ]}
-              >
-                {heartIndex <= lives ? "❤️" : "🖤"}
-              </Text>
-            ))}
+        <View style={styles.status}>
+          <View style={styles.statusRow}>
+            <Text style={styles.level} numberOfLines={1}>
+              {MODE_INFO[mode].icon} Level {level.id}
+            </Text>
+            <Text style={styles.hearts} accessibilityLabel={`${round.hearts} hearts left`}>
+              {[1, 2, 3].map((n) => (n <= round.hearts ? "❤️" : "🤍")).join("")}
+            </Text>
+            <Text testID="kingdom-clock" style={[styles.clock, isShort && styles.clockShort]}>
+              {clock.frozen > 0 ? `❄️ ${clock.frozen}` : `⏱ ${clock.left}`}
+            </Text>
           </View>
-
-          <View style={styles.scoreBadge}>
-            <Text style={styles.scoreLabel}>SCORE</Text>
-            <Text style={styles.scoreValue}>{score}</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* Timer Bar */}
-      <View style={styles.timerTrack}>
-        <View
-          style={[
-            styles.timerFill,
-            {
-              width: `${Math.min(100, Math.max(0, timePercent))}%`,
-              backgroundColor: timeRemaining < 10 ? "#EF4444" : "#F59E0B",
-            },
-          ]}
-        />
-      </View>
-
-      {/* Boss Encounter Header Card (if boss level) */}
-      {isBoss && levelDef.boss && (
-        <View style={styles.bossCard}>
-          <View style={styles.bossAvatarBubble}>
-            <Text style={styles.bossAvatarText}>{levelDef.boss.avatar}</Text>
-          </View>
-          <View style={styles.bossInfoCol}>
-            <View style={styles.bossNameRow}>
-              <Text style={styles.bossName}>{levelDef.boss.name}</Text>
-              <Text style={styles.bossHealthText}>Resolve: {bossHealth}/{questions.length}</Text>
+          <View style={styles.statusRow}>
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${Math.min(100, (progress / goal) * 100)}%` }]} />
             </View>
-            <Text style={styles.bossDialogueText} numberOfLines={2}>
-              &ldquo;{bossDialogue}&rdquo;
+            <Text testID="kingdom-progress" style={styles.count}>
+              {Math.min(progress, goal)}/{goal}
             </Text>
           </View>
         </View>
-      )}
+      </View>
 
-      {/* Progress & Combo */}
-      <View style={styles.subHeaderRow}>
-        <Text style={styles.questionIndexText}>
-          Question {currentIndex + 1} of {questions.length}
-        </Text>
-        {combo > 1 && (
-          <View style={styles.comboPill}>
-            <Text style={styles.comboText}>🔥 {combo}x COMBO</Text>
-          </View>
+      <View style={styles.board}>
+        {mode === "pop" ? (
+          <PopBoard {...board} isWon={isWon} />
+        ) : mode === "match" ? (
+          <MatchBoard {...board} />
+        ) : mode === "catch" ? (
+          <CatchBoard {...board} questions={questions} isFrozen={clock.frozen > 0} />
+        ) : (
+          <QuizBoard {...board} questions={questions} right={round.right} mistakes={round.mistakes} />
         )}
       </View>
 
-      {/* Question Card */}
-      <View style={styles.questionCard}>
-        <Text style={styles.questionPrompt}>{currentQ?.prompt}</Text>
-        {currentQ?.explanation && isAnswered && (
-          <Text style={styles.hintText}>{currentQ.explanation}</Text>
-        )}
-      </View>
+      <HelperBar
+        tokens={profile.tokens}
+        useless={{ freeze: !isRunning || clock.frozen > 0, hint: !isRunning || hintedAt === answered, heart: !isRunning || round.hearts === HEARTS }}
+        isAsking={isBuying}
+        onAsking={setIsBuying}
+        onUse={useHelper}
+        onSpend={(tokens) => onUpdateProfile((prev) => ({ ...prev, tokens: Math.max(0, prev.tokens - tokens) }))}
+      />
+      {clock.frozen > 0 && <View pointerEvents="none" style={styles.ice} />}
 
-      {/* Choices Grid */}
-      <View style={styles.choicesGrid}>
-        {currentQ?.choices.map((choice) => {
-          const isSelected = selectedChoiceId === choice.id;
-          const isCorrectChoice = String(choice.value) === String(currentQ.correctAnswer);
-
-          let btnBg = "rgba(30, 41, 59, 0.92)";
-          let btnBorder = "rgba(71, 85, 105, 0.6)";
-
-          if (isAnswered) {
-            if (isCorrectChoice) {
-              btnBg = "rgba(16, 185, 129, 0.95)";
-              btnBorder = "#34D399";
-            } else if (isSelected) {
-              btnBg = "rgba(239, 68, 68, 0.95)";
-              btnBorder = "#F87171";
-            }
-          } else if (isSelected) {
-            btnBg = "#3B82F6";
-            btnBorder = "#60A5FA";
-          }
-
-          return (
-            <Pressable
-              key={choice.id}
-              disabled={isAnswered}
-              onPress={() => handleSelectChoice(choice.id, choice.value)}
-              style={({ pressed }) => [
-                styles.choiceBtn,
-                {
-                  backgroundColor: btnBg,
-                  borderColor: btnBorder,
-                  transform: [{ scale: pressed && !isAnswered ? 0.97 : 1 }],
-                },
-              ]}
-            >
-              <Text style={styles.choiceText}>{choice.label}</Text>
+      {/* Second chance: one rewarded ad per try */}
+      <Modal visible={stage === "revive"} transparent animationType="fade" onRequestClose={() => !isLoadingAd && void finish()}>
+        <View style={styles.modalBack}>
+          <View style={styles.revive}>
+            <Text style={styles.reviveIcon}>{reviveReason === "time" ? "⏳" : "💔"}</Text>
+            <Text style={styles.reviveTitle}>{reviveReason === "time" ? "Out of time!" : "No hearts left!"}</Text>
+            <Text style={styles.reviveText}>
+              Watch an ad to go on with {REVIVE_SECONDS} more seconds{reviveReason === "hearts" ? " and one heart" : ""}.
+            </Text>
+            <Pressable accessibilityRole="button" onPress={watchAd} disabled={isLoadingAd} style={({ pressed }) => [styles.watch, (pressed || isLoadingAd) && { opacity: 0.7 }]}>
+              {isLoadingAd ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.watchText}>▶ Watch ad: +{REVIVE_SECONDS} s</Text>}
             </Pressable>
-          );
-        })}
-      </View>
-
-      {/* Bottom Progress Tracker */}
-      <View style={styles.bottomBar}>
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
-        </View>
-      </View>
-
-      {/* Second Chance Revive Modal (+30s) */}
-      <Modal
-        visible={showReviveModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          if (!isLoadingAd) handleFinishLevel();
-        }}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.reviveCard}>
-            <Text style={styles.reviveEmoji}>
-              {reviveReason === "timeout" ? "⏳" : "💔"}
-            </Text>
-            <Text style={styles.reviveTitle}>
-              {reviveReason === "timeout" ? "OUT OF TIME!" : "NO LIVES REMAINING!"}
-            </Text>
-            <Text style={styles.reviveSubtitle}>
-              Need another chance?{"\n"}Watch an ad to get +30 seconds
-            </Text>
-
-            <View style={styles.rewardBanner}>
-              <Text style={styles.rewardBannerText}>🎁 REWARD: +30 SECONDS</Text>
-            </View>
-
-            <Pressable
-              onPress={handleStartWatchAd}
-              disabled={isLoadingAd}
-              style={({ pressed }) => [
-                styles.watchAdBtn,
-                isLoadingAd && { opacity: 0.6 },
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              {isLoadingAd ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Ionicons name="play-circle" size={22} color="#FFFFFF" />
-                  <Text style={styles.watchAdBtnText}>Watch Ad +30s</Text>
-                </>
-              )}
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                setShowReviveModal(false);
-                handleFinishLevel();
-              }}
-              disabled={isLoadingAd}
-              style={styles.giveUpBtn}
-            >
-              <Text style={styles.giveUpBtnText}>Give Up</Text>
+            <Pressable accessibilityRole="button" onPress={() => void finish()} disabled={isLoadingAd} style={styles.giveUp}>
+              <Text style={styles.giveUpText}>No, thanks</Text>
             </Pressable>
           </View>
         </View>
       </Modal>
 
-      {/* Victory / Defeat Modal with Defensive Boundary */}
-      {isGameOver && resultData !== null && (
-        <JourneyLevelCompleteModalBoundary
-          levelId={levelId}
-          onNextLevel={() => onNavigateToLevel(levelId + 1)}
-          onReplay={handleRestartLevel}
-          onBackToMap={onBackToMap}
-        >
+      {stage === "over" && result !== null && (
+        <JourneyLevelCompleteModalBoundary levelId={levelId} onNextLevel={() => onNavigateToLevel(levelId + 1)} onReplay={onReplay} onBackToMap={onBackToMap}>
           <JourneyLevelCompleteModal
-            visible={isGameOver && resultData !== null}
-            result={resultData}
-            questions={questions}
-            answerRecords={answerRecords}
+            visible
+            result={result}
+            petXpBefore={petXpBefore}
+            questions={questions.length > 0 ? questions : asked}
+            answerRecords={records}
             onNextLevel={() => onNavigateToLevel(levelId + 1)}
-            onReplay={handleRestartLevel}
+            onReplay={onReplay}
             onBackToMap={onBackToMap}
           />
         </JourneyLevelCompleteModalBoundary>
@@ -761,349 +454,27 @@ const fallbackModalStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#022C22",
-    justifyContent: "space-between",
-  },
-  backgroundImage: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: "100%",
-    height: "100%",
-    opacity: 0.92,
-  },
-  darkBackdropOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(15, 23, 42, 0.58)",
-  },
-  loadingText: {
-    color: "#94A3B8",
-    fontSize: 16,
-    textAlign: "center",
-    marginTop: 40,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    zIndex: 2,
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(15, 23, 42, 0.8)",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-  },
-  levelInfo: {
-    alignItems: "center",
-  },
-  realmLabel: {
-    color: "#F59E0B",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 1.5,
-  },
-  levelTitleText: {
-    color: "#F8FAFC",
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  headerRightGroup: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  livesBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(15, 23, 42, 0.8)",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(239, 68, 68, 0.3)",
-    gap: 2,
-  },
-  heartIcon: {
-    fontSize: 12,
-  },
-  heartLost: {
-    opacity: 0.3,
-  },
-  scoreBadge: {
-    backgroundColor: "rgba(15, 23, 42, 0.8)",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-  },
-  scoreLabel: {
-    color: "#94A3B8",
-    fontSize: 9,
-    fontWeight: "800",
-  },
-  scoreValue: {
-    color: "#FBBF24",
-    fontSize: 14,
-    fontWeight: "900",
-  },
-  timerTrack: {
-    height: 5,
-    backgroundColor: "rgba(30, 41, 59, 0.8)",
-    width: "100%",
-  },
-  timerFill: {
-    height: "100%",
-    borderRadius: 2.5,
-  },
-  bossCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(30, 41, 59, 0.9)",
-    marginHorizontal: 16,
-    marginTop: 8,
-    padding: 12,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: "#F59E0B",
-  },
-  bossAvatarBubble: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "#0F172A",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-  },
-  bossAvatarText: {
-    fontSize: 26,
-  },
-  bossInfoCol: {
-    flex: 1,
-  },
-  bossNameRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  bossName: {
-    color: "#F59E0B",
-    fontSize: 14,
-    fontWeight: "900",
-  },
-  bossHealthText: {
-    color: "#94A3B8",
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  bossDialogueText: {
-    color: "#E2E8F0",
-    fontSize: 12,
-    fontStyle: "italic",
-    marginTop: 3,
-  },
-  subHeaderRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    marginTop: 10,
-    zIndex: 2,
-  },
-  questionIndexText: {
-    color: "#94A3B8",
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  comboPill: {
-    backgroundColor: "rgba(245, 158, 11, 0.2)",
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#F59E0B",
-  },
-  comboText: {
-    color: "#FBBF24",
-    fontSize: 12,
-    fontWeight: "900",
-  },
-  questionCard: {
-    backgroundColor: "rgba(15, 23, 42, 0.92)",
-    marginHorizontal: 16,
-    paddingVertical: 28,
-    paddingHorizontal: 20,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.12)",
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 8,
-    zIndex: 2,
-  },
-  questionPrompt: {
-    color: "#F8FAFC",
-    fontSize: 22,
-    fontWeight: "800",
-    textAlign: "center",
-    lineHeight: 30,
-  },
-  hintText: {
-    color: "#34D399",
-    fontSize: 13,
-    fontWeight: "600",
-    textAlign: "center",
-    marginTop: 10,
-  },
-  choicesGrid: {
-    paddingHorizontal: 16,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    gap: 12,
-    zIndex: 2,
-  },
-  choiceBtn: {
-    width: "48%",
-    paddingVertical: 18,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 5,
-  },
-  choiceText: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "800",
-    textAlign: "center",
-  },
-  bottomBar: {
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    zIndex: 2,
-  },
-  progressTrack: {
-    height: 8,
-    backgroundColor: "rgba(30, 41, 59, 0.9)",
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    backgroundColor: "#10B981",
-    borderRadius: 4,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.8)",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 24,
-  },
-  reviveCard: {
-    backgroundColor: "#0F172A",
-    borderColor: "#F59E0B",
-    borderWidth: 2,
-    borderRadius: 24,
-    padding: 24,
-    width: "100%",
-    maxWidth: 360,
-    alignItems: "center",
-    shadowColor: "#F59E0B",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 16,
-  },
-  reviveEmoji: {
-    fontSize: 48,
-    marginBottom: 8,
-  },
-  reviveTitle: {
-    color: "#FFFFFF",
-    fontSize: 22,
-    fontWeight: "900",
-    letterSpacing: 1,
-    textAlign: "center",
-  },
-  reviveSubtitle: {
-    color: "#94A3B8",
-    fontSize: 13,
-    textAlign: "center",
-    marginTop: 8,
-    lineHeight: 18,
-  },
-  rewardBanner: {
-    backgroundColor: "rgba(16, 185, 129, 0.15)",
-    borderColor: "#10B981",
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    marginTop: 16,
-    marginBottom: 20,
-  },
-  rewardBannerText: {
-    color: "#34D399",
-    fontSize: 12,
-    fontWeight: "800",
-    textAlign: "center",
-  },
-  watchAdBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: "#10B981",
-    width: "100%",
-    paddingVertical: 14,
-    borderRadius: 16,
-    shadowColor: "#10B981",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  watchAdBtnText: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "900",
-    letterSpacing: 0.5,
-  },
-  giveUpBtn: {
-    paddingVertical: 12,
-    marginTop: 8,
-  },
-  giveUpBtnText: {
-    color: "#64748B",
-    fontSize: 14,
-    fontWeight: "700",
-  },
+  container: { flex: 1, backgroundColor: "#1B1A4B" },
+  header: { flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 12, paddingBottom: 10 },
+  back: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#FFFFFF", borderBottomWidth: 3, borderBottomColor: CARD_EDGE, alignItems: "center", justifyContent: "center" },
+  status: { flex: 1, backgroundColor: "#FFFFFF", borderRadius: 20, paddingHorizontal: 13, paddingVertical: 7, gap: 5 },
+  statusRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  level: { flexShrink: 1, color: INK, fontSize: 15, fontWeight: "900" },
+  hearts: { fontSize: 14, letterSpacing: 1 },
+  clock: { minWidth: 48, color: INK, fontSize: 15, fontWeight: "900", textAlign: "right" },
+  clockShort: { color: RED },
+  track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: "#DDE3F2", overflow: "hidden" },
+  fill: { height: "100%", borderRadius: 5, backgroundColor: GOLD },
+  count: { color: SOFT_INK, fontSize: 13, fontWeight: "900" },
+  board: { flex: 1, gap: 8 },
+  ice: { ...StyleSheet.absoluteFill, borderWidth: 9, borderColor: "rgba(190, 232, 255, 0.85)", backgroundColor: "rgba(150, 215, 255, 0.16)" },
+  modalBack: { flex: 1, backgroundColor: "rgba(18, 16, 58, 0.75)", alignItems: "center", justifyContent: "center", padding: 24 },
+  revive: { width: "100%", maxWidth: 340, backgroundColor: "#FFFFFF", borderRadius: 28, padding: 22, alignItems: "center", gap: 9 },
+  reviveIcon: { fontSize: 52, lineHeight: 66 },
+  reviveTitle: { color: INK, fontSize: 23, fontWeight: "900" },
+  reviveText: { color: SOFT_INK, fontSize: 15, lineHeight: 21, fontWeight: "600", textAlign: "center" },
+  watch: { alignSelf: "stretch", backgroundColor: PLAY, borderBottomWidth: 5, borderBottomColor: PLAY_EDGE, borderRadius: 18, paddingVertical: 15, alignItems: "center", marginTop: 6 },
+  watchText: { color: "#FFFFFF", fontSize: 17, fontWeight: "900" },
+  giveUp: { paddingVertical: 11, paddingHorizontal: 20 },
+  giveUpText: { color: SOFT_INK, fontSize: 15, fontWeight: "800" },
 });

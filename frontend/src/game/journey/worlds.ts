@@ -3,6 +3,7 @@
  */
 
 import { JourneyLevelDef, WorldDef, WorldId } from "./types";
+import { withMode } from "./levelModes";
 
 export const WORLDS: WorldDef[] = [
   {
@@ -3463,86 +3464,93 @@ export const CHAPTER_2_LEVELS: JourneyLevelDef[] = [
   },
 ];
 
-// Combined Curated Levels (All 200 Levels across Chapters 1 & 2)
-export const ALL_LEVELS: JourneyLevelDef[] = [...CURATED_LEVELS, ...CHAPTER_2_LEVELS];
+// All 200 hand-made levels, each with its way of playing
+export const ALL_LEVELS: JourneyLevelDef[] = [...CURATED_LEVELS, ...CHAPTER_2_LEVELS].map(withMode);
+
+export const LEVELS_PER_REALM = 20;
+
+// Names of the endless realms. Each goes with the painting that the realm shows.
+const ENDLESS_REALMS = [
+  { name: "Sunset Gate", boss: "Gate Keeper", avatar: "👺" },
+  { name: "Emerald Falls", boss: "River Serpent", avatar: "🐍" },
+  { name: "River Meadow", boss: "Meadow Giant", avatar: "🧌" },
+  { name: "Lantern Village", boss: "Snow Owl", avatar: "🦉" },
+  { name: "Frost Lake", boss: "Ice Yeti", avatar: "🥶" },
+  { name: "Blossom Pagoda", boss: "Pagoda Dragon", avatar: "🐲" },
+  { name: "Moonlit Camp", boss: "Night Wolf", avatar: "🐺" },
+  { name: "Golden Dunes", boss: "Sand Scorpion", avatar: "🦂" },
+  { name: "Coral Bay", boss: "Captain Octopus", avatar: "🐙" },
+  { name: "Ember Peak", boss: "Lava Golem", avatar: "👹" },
+  { name: "Ringed Planet", boss: "Star Invader", avatar: "👾" },
+];
+const NUMERALS = ["", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"];
 
 export function getWorldForLevel(levelId: number): WorldDef {
-  const worldIndex = Math.floor((levelId - 1) / 20);
-  if (worldIndex < WORLDS.length) {
-    return WORLDS[worldIndex];
-  }
-  // Procedural infinite world definition for World 6+
-  const worldNum = worldIndex + 1;
-  const startLevel = (worldNum - 1) * 20 + 1;
-  const endLevel = worldNum * 20;
+  return getWorldByNumber(Math.floor((levelId - 1) / LEVELS_PER_REALM) + 1);
+}
+
+/** The realm with this number. After the ten hand-made realms, new ones never stop. */
+export function getWorldByNumber(worldNumber: number): WorldDef {
+  if (worldNumber <= WORLDS.length) return WORLDS[worldNumber - 1];
+  const index = worldNumber - WORLDS.length - 1;
+  const realm = ENDLESS_REALMS[index % ENDLESS_REALMS.length];
+  const round = Math.floor(index / ENDLESS_REALMS.length);
+  const numeral = NUMERALS[round] ?? ` ${round + 1}`;
+  const endLevel = worldNumber * LEVELS_PER_REALM;
   return {
-    id: `world_${worldNum}`,
-    worldNumber: worldNum,
-    name: `Cosmic Realm ${worldNum}`,
-    subtitle: `Infinite Mathematical Horizon`,
-    theme: `Infinite stars, rotating celestial equations, and hyperdimensional paths`,
-    levelsRange: [startLevel, endLevel],
+    id: `world_${worldNumber}`,
+    worldNumber,
+    name: realm.name + numeral,
+    subtitle: "The path goes on",
+    theme: realm.name,
+    levelsRange: [endLevel - LEVELS_PER_REALM + 1, endLevel],
     bossLevel: endLevel,
-    palette: {
-      primary: "#6366F1",
-      secondary: "#4338CA",
-      accent: "#818CF8",
-      backgroundTop: "#1E1B4B",
-      backgroundBottom: "#0F172A",
-      pathColor: "#312E81",
-      pathBorder: "#C7D2FE",
-      nodeUnlocked: "#6366F1",
-      nodeLocked: "#374151",
-      nodeBoss: "#EC4899",
-      ambientParticle: "#E0E7FF",
-    },
+    palette: WORLDS[WORLDS.length - 1].palette,
     ambientType: "floating_polygons",
     boss: {
-      name: `Cosmic Guardian ${worldNum}`,
-      avatar: "🌌",
-      title: "Master of Infinity",
+      name: realm.boss + numeral,
+      avatar: realm.avatar,
+      title: `Guardian of ${realm.name}`,
       quote: "Numbers never end, and neither does your quest.",
-      introDialogue: "Welcome to the outer cosmos of mathematics!",
-      victoryDialogue: "A glorious ascension across the infinite cosmos!",
-      defeatDialogue: "You have transcended another horizon!",
-      colorScheme: {
-        primary: "#6366F1",
-        secondary: "#4338CA",
-        accent: "#F472B6",
-      },
+      introDialogue: `You crossed ${realm.name}! Now show me your best maths.`,
+      victoryDialogue: "Well played. The path ahead is yours!",
+      defeatDialogue: "Rest a little, then come back and try again.",
+      colorScheme: { primary: "#6366F1", secondary: "#4338CA", accent: "#F472B6" },
     },
-    unlockRequirements: {
-      previousWorldBossCompleted: true,
-    },
+    unlockRequirements: { previousWorldBossCompleted: true },
   };
 }
 
-export function getLevelDef(levelId: number): JourneyLevelDef {
-  if (levelId <= ALL_LEVELS.length) {
-    return ALL_LEVELS[levelId - 1];
-  }
-  // Procedural level definition for levels beyond 100
-  const world = getWorldForLevel(levelId);
-  const levelInWorld = ((levelId - 1) % 20) + 1;
-  const isBoss = levelInWorld === 20;
-  const isSpeedGate = levelInWorld === 10 || levelInWorld === 16;
-  const diff = Math.min(5, Math.floor((levelInWorld - 1) / 4) + 1) as 1 | 2 | 3 | 4 | 5;
+const ENDLESS_CONCEPTS = [
+  "mental_multiplication", "fraction_comparison", "percentage_of_number", "two_step_mental_equation", "mental_area",
+  "mental_power_squares", "ratio_missing_term", "averages_mean", "multi_operation_bodmas", "speed_distance_time",
+  "mental_division", "discounts_shopping", "cube_and_cuberoot", "profit_loss_calc", "geometry_logic",
+];
+const MAX_DIFFICULTY = 8;
 
-  return {
+export function getLevelDef(levelId: number): JourneyLevelDef {
+  if (levelId <= ALL_LEVELS.length) return ALL_LEVELS[levelId - 1];
+
+  const world = getWorldForLevel(levelId);
+  const levelNumber = ((levelId - 1) % LEVELS_PER_REALM) + 1;
+  const isBoss = levelNumber === LEVELS_PER_REALM;
+  const levelType = isBoss ? "boss" : levelNumber === 10 ? "speed_gate" : "mixed";
+  const concepts = [0, 1, 2].map((step) => ENDLESS_CONCEPTS[(levelId * 2 + step * 4) % ENDLESS_CONCEPTS.length]);
+  return withMode({
     id: levelId,
     worldId: world.id,
-    levelNumber: levelInWorld,
-    title: isBoss ? `${world.boss.name}` : `Realm Level ${levelId}`,
-    levelType: isBoss ? "boss" : isSpeedGate ? "speed_gate" : "mixed",
-    concepts: ["mental_addition", "mental_multiplication", "fraction_reasoning", "percentage_of_number", "simple_equation", "mental_area"],
-    difficulty: diff,
-    questionCount: isBoss ? 8 : 5,
-    timeLimitSeconds: isBoss ? 75 : 55,
-    starThresholds: standardThresholds(0.8, isBoss ? 50 : 35),
+    levelNumber,
+    title: isBoss ? world.boss.name : world.name,
+    levelType,
+    concepts,
+    // Starts where level 200 ends, and grows slowly
+    difficulty: Math.min(MAX_DIFFICULTY, 5 + Math.floor((levelId - ALL_LEVELS.length) / 40)),
+    questionCount: 5,
+    timeLimitSeconds: 55,
+    starThresholds: standardThresholds(0.8, 35),
     rewardXp: 200 + levelId * 2,
     rewardTokens: isBoss ? 50 : 10,
     isMilestone: isBoss,
     boss: isBoss ? world.boss : undefined,
-    description: isBoss ? `Defeat ${world.boss.name} to advance!` : `Traverse level ${levelId} in ${world.name}`,
-  };
+  });
 }

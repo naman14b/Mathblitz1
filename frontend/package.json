@@ -15,6 +15,7 @@
     "check-quests": "tsx ./scripts/check-quests-and-streaks.ts",
     "check-gifts": "tsx ./scripts/check-daily-gift-and-reminders.ts",
     "check-extras": "tsx ./scripts/check-extras.ts",
+    "check-kingdom": "tsx ./scripts/check-kingdom.ts",
     "lint": "expo lint"
   },
   "dependencies": {

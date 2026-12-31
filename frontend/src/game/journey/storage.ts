@@ -4,6 +4,7 @@
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { PlayerJourneyState, LevelResultData, StarRating, WorldId } from "./types";
+import { LEVEL_CLEAR_ACCURACY } from "./levelModes";
 import { getWorldForLevel, getLevelDef } from "./worlds";
 import { BACKEND_URL } from "@/src/api/backend";
 import { getPlayerId, isDevicePlayerId } from "@/src/game/playerId";
@@ -159,9 +160,6 @@ export interface LevelSubmissionPayload {
   accuracy: number;
   completedAt: string;
 }
-
-/** Share of answers that must be right to clear a level. */
-export const LEVEL_CLEAR_ACCURACY = 0.75;
 
 /**
  * Scores a 60-second Blitz as a Kingdom speed gate level.

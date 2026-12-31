@@ -30,6 +30,8 @@ import { ChallengeTier } from "@/src/api/types";
 import { leaderboardApi } from "@/src/api/admin";
 import { getPlayerId } from "@/src/game/playerId";
 import { loadProfile, resetProfile, saveProfile } from "@/src/game/storage";
+import { clearKingdom, loadKingdom } from "@/src/game/journey/kingdomStore";
+import { getLevelDef } from "@/src/game/journey/worlds";
 import { loadJourneyState, resetJourneyState, submitSpeedGateResult, syncPendingJourneySubmissions } from "@/src/game/journey/storage";
 import { AchievementContext } from "@/src/game/achievements";
 import { getPuzzleStars, markPlayedToday, withNewBadges } from "@/src/game/progress";
@@ -444,7 +446,7 @@ export default function Index() {
     let active = true;
     initAdMob().catch(() => { });
     preloadSounds();
-    loadJourneyState().catch(() => { });
+    loadJourneyState().then(loadKingdom).catch(() => { });
     void loadCollection();
     let splashTimer: ReturnType<typeof setTimeout> | null = null;
     loadProfile().then((saved) => {
@@ -635,7 +637,7 @@ export default function Index() {
 
   const openLeaderboards = () => setScreen("leaderboards");
   const updateSettings = async (settings: AppSettings) => { const next = { ...profile, settings }; setProfile(next); await saveProfile(next); };
-  const reset = async () => { await Promise.all([resetProfile(), resetJourneyState(), syncReminders(null, false), clearQuests(), clearStreakFreeze(), clearCollection()]); setProfile(DEFAULT_PROFILE); setResult(null); setScreen("name"); };
+  const reset = async () => { await Promise.all([resetProfile(), resetJourneyState(), syncReminders(null, false), clearQuests(), clearStreakFreeze(), clearCollection(), clearKingdom()]); setProfile(DEFAULT_PROFILE); setResult(null); setScreen("name"); };
   const openChallenge = (tier: ChallengeTier, rapid: boolean = false) => { setChallengeTier(tier); setChallengeRapidFire(rapid); setScreen("challenge"); };
 
   // ── Badge & Achievement handlers (Max 2 badges equipped at a time) ─────────
@@ -1020,6 +1022,7 @@ function AppShell({
             onSpeedGate={(levelId) => startGame(levelId)}
             onDailyChallenge={openDailyChallenge}
             onBackHome={() => setScreen("home")}
+            onEarnTokens={grantBonusTokens}
           />
         </HubTab>
       )}
@@ -1182,6 +1185,7 @@ function AppShell({
           }}
           onBackToMap={() => setScreen("journey-map")}
           onNavigateToLevel={(nextLvl) => {
+            if (getLevelDef(nextLvl).levelType === "speed_gate") return startGame(nextLvl);
             setSelectedJourneyLevel(nextLvl);
             setScreen("journey-play");
           }}

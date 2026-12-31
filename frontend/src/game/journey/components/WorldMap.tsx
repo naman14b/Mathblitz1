@@ -1,762 +1,265 @@
-/**
- * FunGanit Kingdom - Scrollable World Map Canvas (Viewport-Windowed)
- * Features an ancient golden cobblestone viaduct bridge path,
- * lightweight native compass medallion level nodes,
- * and seamless dual-chapter support (Chapter 1: Levels 1–100, Chapter 2: Levels 101–200).
- */
-
-import React, { useRef, useEffect, useMemo, useState, useCallback } from "react";
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  Pressable,
-  useWindowDimensions,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
-} from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Image as ExpoImage } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Path as SvgPath } from "react-native-svg";
-import { JourneyLevelDef, PlayerJourneyState } from "../types";
-import { WORLDS, CURATED_LEVELS, ALL_LEVELS } from "../worlds";
-import { MapLevelNode } from "./MapLevelNode";
-import { PlayerCharacterToken } from "./PlayerCharacterToken";
+import Svg, { Path } from "react-native-svg";
 import { AvatarId } from "@/src/game/types";
-import { getLevelImage } from "@/src/game/levelAssets";
+import { giftStatus, hasGift } from "../kingdomRules";
+import { useKingdom } from "../kingdomStore";
+import { JourneyLevelDef, PlayerJourneyState } from "../types";
+import { getLevelDef, getWorldByNumber, getWorldForLevel, LEVELS_PER_REALM } from "../worlds";
+import { INK, PURPLE, SOFT_INK } from "./kingdomStyle";
+import { MapLevelNode, PulseRing } from "./MapLevelNode";
+import { PlayerCharacterToken } from "./PlayerCharacterToken";
+
+const CLOUD = require("@/assets/kingdom/cloud.webp");
+
+const SPACING = 112;
+const SIGN_GAP = 190;
+const NEXT_REALM_GAP = 340;
+const TOP_SPACE = 130;
+const BOTTOM_SPACE = 250; // Clear of the play card and the nav bar
+const REALM_HEIGHT = LEVELS_PER_REALM * SPACING + SIGN_GAP;
+const ROAD_PIECE = 5; // Levels in one drawing of the road. Short pieces need less memory.
+const SCROLL_STEP = 200;
+const BUFFER = 700;
 
 interface WorldMapProps {
   journeyState: PlayerJourneyState;
   playerAvatar?: AvatarId;
-  playerName?: string;
-  isActive?: boolean;
+  isActive: boolean;
   onSelectLevel: (level: JourneyLevelDef) => void;
-  animatingLevelTransition?: boolean;
-  onCharacterMoveComplete?: () => void;
+  onOpenGift: (levelId: number) => void;
+  /** Called with the realm in the middle of the screen. */
+  onRealmInView: (worldNumber: number) => void;
 }
 
-const NODE_VERTICAL_SPACING = 120;
-const WORLD_GATEWAY_GAP = 230; // Dedicated clearance for World Gateway Heading
-const MAP_PADDING_TOP = 80;
-const MAP_PADDING_BOTTOM = 280; // Clearance for floating continue dock and bottom nav bar
-const SCROLL_BUCKET_PX = 400; // Quantize scroll updates to prevent per-pixel React re-renders
-const VIEWPORT_BUFFER_PX = 1600; // Generous buffer above & below screen for seamless scrolling
+/**
+ * One path from level 1 upwards. It shows every realm the player has opened, and the next
+ * one behind clouds, so there is always more to come.
+ */
+export function WorldMap({ journeyState, playerAvatar, isActive, onSelectLevel, onOpenGift, onRealmInView }: WorldMapProps) {
+  const { width: windowWidth } = useWindowDimensions();
+  const [box, setBox] = useState({ width: windowWidth, height: 640 });
+  const kingdom = useKingdom();
+  const scrollRef = useRef<ScrollView>(null);
 
-const WORLD_EMOJIS: Record<string, string> = {
-  number_forest: "🌲",
-  fraction_valley: "🏞️",
-  percentage_city: "🏙️",
-  algebra_mountain: "⛰️",
-  geometry_castle: "🏰",
-  crystal_matrix: "🔮",
-  proportion_canyon: "⚖️",
-  merchant_citadel: "💰",
-  master_spire: "⏳",
-  infinity_sanctum: "👑",
-  infinite_cosmos: "🌌",
-};
+  const { currentLevel, highestUnlockedLevel } = journeyState;
+  const openRealms = getWorldForLevel(highestUnlockedLevel).worldNumber;
+  const lastLevel = openRealms * LEVELS_PER_REALM;
+  const mapHeight = TOP_SPACE + NEXT_REALM_GAP + openRealms * REALM_HEIGHT + BOTTOM_SPACE;
 
-const WORLD_DECORS: Record<string, Array<{ icon: string; top: number; left?: number; right?: number }>> = {
-  number_forest: [
-    { icon: "🌲", top: 120, left: 20 },
-    { icon: "✨", top: 300, right: 30 },
-    { icon: "🪵", top: 600, left: 35 },
-    { icon: "🌲", top: 900, right: 25 },
-    { icon: "🍄", top: 1300, left: 25 },
-    { icon: "✨", top: 1700, right: 30 },
-    { icon: "🌲", top: 2100, left: 20 },
-  ],
-  fraction_valley: [
-    { icon: "💎", top: 120, right: 25 },
-    { icon: "🌊", top: 350, left: 30 },
-    { icon: "🔮", top: 700, right: 35 },
-    { icon: "💎", top: 1100, left: 20 },
-    { icon: "🌊", top: 1500, right: 30 },
-    { icon: "🔮", top: 1900, left: 25 },
-  ],
-  percentage_city: [
-    { icon: "🏙️", top: 120, left: 25 },
-    { icon: "🪙", top: 380, right: 30 },
-    { icon: "⚡", top: 750, left: 35 },
-    { icon: "🏬", top: 1200, right: 20 },
-    { icon: "🪙", top: 1650, left: 30 },
-    { icon: "🏙️", top: 2050, right: 25 },
-  ],
-  algebra_mountain: [
-    { icon: "⛰️", top: 120, right: 30 },
-    { icon: "☁️", top: 360, left: 20 },
-    { icon: "🏛️", top: 720, right: 35 },
-    { icon: "⛰️", top: 1150, left: 30 },
-    { icon: "☁️", top: 1600, right: 25 },
-    { icon: "🏛️", top: 2000, left: 35 },
-  ],
-  geometry_castle: [
-    { icon: "🏰", top: 120, left: 30 },
-    { icon: "📐", top: 400, right: 25 },
-    { icon: "🛡️", top: 800, left: 20 },
-    { icon: "🏰", top: 1250, right: 35 },
-    { icon: "⚔️", top: 1700, left: 25 },
-    { icon: "👑", top: 2100, right: 30 },
-  ],
-  crystal_matrix: [
-    { icon: "🔮", top: 120, left: 25 },
-    { icon: "⚡", top: 400, right: 30 },
-    { icon: "💠", top: 850, left: 30 },
-    { icon: "🔮", top: 1300, right: 25 },
-    { icon: "💎", top: 1750, left: 20 },
-    { icon: "⚡", top: 2100, right: 35 },
-  ],
-  proportion_canyon: [
-    { icon: "⚖️", top: 120, right: 30 },
-    { icon: "🌊", top: 400, left: 25 },
-    { icon: "⛰️", top: 850, right: 25 },
-    { icon: "⚖️", top: 1300, left: 30 },
-    { icon: "🕊️", top: 1750, right: 35 },
-    { icon: "🌊", top: 2100, left: 25 },
-  ],
-  merchant_citadel: [
-    { icon: "💰", top: 120, left: 30 },
-    { icon: "🪙", top: 400, right: 25 },
-    { icon: "🏛️", top: 850, left: 20 },
-    { icon: "💰", top: 1300, right: 35 },
-    { icon: "🏬", top: 1750, left: 25 },
-    { icon: "🪙", top: 2100, right: 30 },
-  ],
-  master_spire: [
-    { icon: "⏳", top: 120, right: 25 },
-    { icon: "🌌", top: 400, left: 30 },
-    { icon: "🌀", top: 850, right: 35 },
-    { icon: "⏳", top: 1300, left: 20 },
-    { icon: "⚡", top: 1750, right: 30 },
-    { icon: "🌌", top: 2100, left: 25 },
-  ],
-  infinity_sanctum: [
-    { icon: "👑", top: 120, left: 25 },
-    { icon: "🌌", top: 400, right: 30 },
-    { icon: "✨", top: 850, left: 35 },
-    { icon: "🪐", top: 1300, right: 20 },
-    { icon: "👑", top: 1750, left: 30 },
-    { icon: "✨", top: 2100, right: 25 },
-  ],
-};
-
-export function WorldMap({
-  journeyState,
-  playerAvatar,
-  playerName,
-  isActive = true,
-  onSelectLevel,
-  animatingLevelTransition = false,
-  onCharacterMoveComplete,
-}: WorldMapProps) {
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const [containerWidth, setContainerWidth] = useState<number>(() => Math.min(windowWidth, 540));
-  const mapWidth = containerWidth > 0 ? containerWidth : Math.min(windowWidth, 540);
-  const scrollViewRef = useRef<ScrollView>(null);
-
-  // Chapter 2 unlocks after finishing Level 100
-  const isChapter2Unlocked = journeyState.highestUnlockedLevel > 100;
-  const [selectedChapter, setSelectedChapter] = useState<1 | 2>(() => {
-    return journeyState.currentLevel > 100 ? 2 : 1;
-  });
-
-  // Automatically flip to Chapter 2 when level advances beyond 100
-  useEffect(() => {
-    if (journeyState.currentLevel > 100 && selectedChapter !== 2) {
-      setSelectedChapter(2);
-    }
-  }, [journeyState.currentLevel, selectedChapter]);
-
-  const activeWorlds = useMemo(() => {
-    return selectedChapter === 1
-      ? WORLDS.filter((w) => w.worldNumber <= 5)
-      : WORLDS.filter((w) => w.worldNumber > 5 && w.worldNumber <= 10);
-  }, [selectedChapter]);
-
-  const activeLevels = useMemo(() => {
-    const fullList = ALL_LEVELS && ALL_LEVELS.length > 0 ? ALL_LEVELS : CURATED_LEVELS;
-    return selectedChapter === 1
-      ? fullList.filter((l) => l.id <= 100)
-      : fullList.filter((l) => l.id > 100 && l.id <= 200);
-  }, [selectedChapter]);
-
-  // Compute non-overlapping (x, y) coordinates for all levels and world banners of active chapter
-  const { levelPositions, worldLayouts, totalMapHeight } = useMemo(() => {
-    const levelPosMap = new Map<number, { x: number; y: number }>();
-    const worldLayoutMap = new Map<
-      string,
-      { bannerY: number; topY: number; bottomY: number; height: number }
-    >();
-
-    const sortedWorlds = [...activeWorlds].sort((a, b) => b.worldNumber - a.worldNumber);
-    let currentY = MAP_PADDING_TOP + 30;
-
-    for (const world of sortedWorlds) {
-      const startLevel = world.levelsRange[0];
-      const endLevel = world.levelsRange[1];
-
-      const bannerY = currentY + (WORLD_GATEWAY_GAP - 90) / 2;
-      const worldTopY = currentY;
-      currentY += WORLD_GATEWAY_GAP;
-
-      for (let lvl = endLevel; lvl >= startLevel; lvl--) {
-        const x = 0.5 + 0.28 * Math.sin(lvl * 0.72);
-        levelPosMap.set(lvl, { x, y: currentY });
-        currentY += NODE_VERTICAL_SPACING;
-      }
-
-      const worldBottomY = currentY;
-      worldLayoutMap.set(world.id, {
-        bannerY,
-        topY: worldTopY,
-        bottomY: worldBottomY,
-        height: worldBottomY - worldTopY + 20,
-      });
-    }
-
-    const calculatedTotalHeight = currentY + MAP_PADDING_BOTTOM;
-    return {
-      levelPositions: levelPosMap,
-      worldLayouts: worldLayoutMap,
-      totalMapHeight: calculatedTotalHeight,
-    };
-  }, [activeWorlds]);
-
-  const isCharacterInThisChapter =
-    (selectedChapter === 1 && journeyState.currentLevel <= 100) ||
-    (selectedChapter === 2 && journeyState.currentLevel > 100);
-
-  const fallbackLevel = selectedChapter === 1 ? 1 : 101;
-  const targetLevelId = isCharacterInThisChapter ? journeyState.currentLevel : fallbackLevel;
-  const currentLevelPos = levelPositions.get(targetLevelId) || {
-    x: 0.5,
-    y: totalMapHeight - 200,
-  };
-
-  // Pre-calculate initial scroll offset so ScrollView opens immediately at player's level
-  const initialOffset = useMemo(() => {
-    const pos = levelPositions.get(targetLevelId);
-    return {
-      x: 0,
-      y: pos ? Math.max(0, pos.y - 320) : totalMapHeight - 800,
-    };
-  }, [levelPositions, targetLevelId, totalMapHeight]);
-
-  // Quantized scroll Y for lightweight viewport windowing (avoids mounting 100 off-screen items at once)
-  const [scrollBucketY, setScrollBucketY] = useState<number>(() =>
-    Math.floor(initialOffset.y / SCROLL_BUCKET_PX) * SCROLL_BUCKET_PX
-  );
-
-  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const y = e.nativeEvent.contentOffset.y;
-    const bucket = Math.floor(Math.max(0, y) / SCROLL_BUCKET_PX) * SCROLL_BUCKET_PX;
-    setScrollBucketY((prev) => (prev === bucket ? prev : bucket));
-  }, []);
-
-  const prevLevelRef = useRef(journeyState.currentLevel);
-  const prevChapterRef = useRef(selectedChapter);
-  const hasPerformedInitialScrollRef = useRef(false);
-
-  // Android ScrollView ignores contentOffset on mount — jump once after layout
-  const handleContainerLayout = useCallback(
-    (e: { nativeEvent: { layout: { width: number } } }) => {
-      const w = Math.round(e.nativeEvent.layout.width);
-      if (w > 0 && Math.abs(w - containerWidth) > 2) {
-        setContainerWidth(w);
-      }
-      if (!hasPerformedInitialScrollRef.current && scrollViewRef.current) {
-        hasPerformedInitialScrollRef.current = true;
-        scrollViewRef.current.scrollTo({
-          y: initialOffset.y,
-          animated: false,
-        });
-      }
+  const place = useCallback(
+    (levelId: number) => {
+      const realmsAbove = openRealms - Math.ceil(levelId / LEVELS_PER_REALM);
+      const fromTop = (LEVELS_PER_REALM - 1 - ((levelId - 1) % LEVELS_PER_REALM)) * SPACING;
+      return {
+        x: box.width / 2 + Math.min(box.width * 0.27, 170) * Math.sin(levelId * 0.72),
+        y: TOP_SPACE + NEXT_REALM_GAP + realmsAbove * REALM_HEIGHT + fromTop + SPACING / 2,
+      };
     },
-    [containerWidth, initialOffset.y]
+    [box.width, openRealms]
   );
 
-  // Smooth scroll on level advancement or chapter change
+  const target = place(currentLevel);
+  const targetScroll = Math.max(0, target.y - box.height * 0.5);
+  const [scrollY, setScrollY] = useState(targetScroll);
+
+  const showScroll = useCallback(
+    (y: number) => {
+      const step = Math.floor(Math.max(0, y) / SCROLL_STEP) * SCROLL_STEP;
+      setScrollY((shown) => (shown === step ? shown : step));
+      const below = (y + box.height * 0.45 - TOP_SPACE - NEXT_REALM_GAP + SIGN_GAP / 2) / REALM_HEIGHT;
+      onRealmInView(Math.min(openRealms + 1, Math.max(1, openRealms - Math.floor(below))));
+    },
+    [box.height, onRealmInView, openRealms]
+  );
+  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => showScroll(e.nativeEvent.contentOffset.y), [showScroll]);
+
+  // Go to the player: at once when the map opens or grows, and gently after a level
+  const shownRef = useRef({ level: 0, realms: 0, height: 0 });
   useEffect(() => {
-    if (prevLevelRef.current !== journeyState.currentLevel || prevChapterRef.current !== selectedChapter) {
-      prevLevelRef.current = journeyState.currentLevel;
-      prevChapterRef.current = selectedChapter;
-      const pos = levelPositions.get(targetLevelId);
-      if (pos && scrollViewRef.current) {
-        const nextY = Math.max(0, pos.y - 320);
-        setScrollBucketY(Math.floor(nextY / SCROLL_BUCKET_PX) * SCROLL_BUCKET_PX);
-        scrollViewRef.current.scrollTo({
-          y: nextY,
-          animated: true,
-        });
+    const shown = shownRef.current;
+    if (shown.level === currentLevel && shown.realms === openRealms && shown.height === box.height) return;
+    const isStep = shown.level !== currentLevel && shown.realms === openRealms && shown.height === box.height;
+    shownRef.current = { level: currentLevel, realms: openRealms, height: box.height };
+    scrollRef.current?.scrollTo({ y: targetScroll, animated: isStep });
+    if (!isStep) showScroll(targetScroll);
+  }, [currentLevel, openRealms, box.height, targetScroll, showScroll]);
+
+  const isNear = (y: number, margin = BUFFER) => y > scrollY - margin && y < scrollY + box.height + margin;
+
+  const levels = useMemo(() => Array.from({ length: lastLevel }, (_, i) => i + 1), [lastLevel]);
+  const nearLevels = levels.filter((id) => isNear(place(id).y));
+
+  // The road, in pieces of a few levels
+  const road = useMemo(() => {
+    const pieces: { from: number; top: number; height: number; d: string }[] = [];
+    for (let from = 1; from <= lastLevel; from += ROAD_PIECE) {
+      const to = from + ROAD_PIECE; // Joins the next piece, or goes up into the clouds
+      const points = Array.from({ length: ROAD_PIECE + 1 }, (_, i) =>
+        from + i <= lastLevel ? place(from + i) : { x: box.width / 2, y: TOP_SPACE + NEXT_REALM_GAP * 0.35 }
+      );
+      const top = points[points.length - 1].y - 24;
+      let d = `M ${points[0].x} ${points[0].y - top}`;
+      for (let i = 1; i < points.length; i++) {
+        const [a, b] = [points[i - 1], points[i]];
+        const middle = (a.y + b.y) / 2 - top;
+        d += ` C ${a.x} ${middle}, ${b.x} ${middle}, ${b.x} ${b.y - top}`;
       }
+      pieces.push({ from: to, top, height: points[0].y - top + 24, d });
     }
-  }, [journeyState.currentLevel, levelPositions, selectedChapter, targetLevelId]);
+    return pieces;
+  }, [box.width, lastLevel, place]);
 
-  const minVisibleY = scrollBucketY - VIEWPORT_BUFFER_PX;
-  const maxVisibleY = scrollBucketY + windowHeight + VIEWPORT_BUFFER_PX;
-
-  // Generate streamlined per-world SVG Bezier paths (3 layers instead of 6 for smoother rendering)
-  const worldViaductSegments = useMemo(() => {
-    const segments: Array<{ worldId: string; topY: number; height: number; d: string }> = [];
-    const maxChapterLevel = selectedChapter === 1 ? 100 : 200;
-
-    for (const world of activeWorlds) {
-      const startLevel = world.levelsRange[0];
-      const endLevel = world.levelsRange[1];
-      const maxLevel = endLevel < maxChapterLevel ? endLevel + 1 : endLevel;
-
-      let minY = Infinity;
-      let maxY = -Infinity;
-
-      for (let lvl = startLevel; lvl <= maxLevel; lvl++) {
-        const p = levelPositions.get(lvl);
-        if (p) {
-          if (p.y < minY) minY = p.y;
-          if (p.y > maxY) maxY = p.y;
-        }
-      }
-
-      if (minY === Infinity || maxY === -Infinity) continue;
-
-      const segmentTopY = Math.max(0, minY - 30);
-      const segmentHeight = maxY - minY + 140;
-
-      let d = "";
-      for (let lvl = startLevel; lvl < maxLevel; lvl++) {
-        const p1 = levelPositions.get(lvl);
-        const p2 = levelPositions.get(lvl + 1);
-        if (!p1 || !p2) continue;
-
-        const x1 = p1.x * mapWidth;
-        const y1 = p1.y + 35 - segmentTopY;
-        const x2 = p2.x * mapWidth;
-        const y2 = p2.y + 35 - segmentTopY;
-
-        const cy1 = y1 - (y1 - y2) * 0.5;
-        const cx1 = x1;
-        const cy2 = y2 + (y1 - y2) * 0.5;
-        const cx2 = x2;
-
-        if (lvl === startLevel) {
-          d += `M ${x1} ${y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2} `;
-        } else {
-          d += `C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2} `;
-        }
-      }
-
-      segments.push({
-        worldId: world.id,
-        topY: segmentTopY,
-        height: segmentHeight,
-        d,
-      });
-    }
-
-    return segments;
-  }, [activeWorlds, levelPositions, mapWidth, selectedChapter]);
-
-  // Filter worlds, viaducts, and level nodes to active viewport window
-  const visibleWorlds = useMemo(
-    () =>
-      activeWorlds.filter((world) => {
-        const layout = worldLayouts.get(world.id);
-        if (!layout) return false;
-        return layout.bottomY >= minVisibleY && layout.topY <= maxVisibleY;
-      }),
-    [activeWorlds, worldLayouts, minVisibleY, maxVisibleY]
-  );
-
-  const visibleViaducts = useMemo(
-    () =>
-      worldViaductSegments.filter((seg) => {
-        if (!seg.d) return false;
-        return seg.topY + seg.height >= minVisibleY && seg.topY <= maxVisibleY;
-      }),
-    [worldViaductSegments, minVisibleY, maxVisibleY]
-  );
-
-  const visibleLevels = useMemo(
-    () =>
-      activeLevels.filter((level) => {
-        const pos = levelPositions.get(level.id);
-        if (!pos) return false;
-        return pos.y >= minVisibleY && pos.y <= maxVisibleY;
-      }),
-    [activeLevels, levelPositions, minVisibleY, maxVisibleY]
-  );
+  const signs = Array.from({ length: openRealms }, (_, i) => i + 1)
+    .map((number) => ({ number, y: place((number - 1) * LEVELS_PER_REALM + 1).y + SPACING / 2 + SIGN_GAP / 2 }))
+    .filter(({ y }) => isNear(y));
+  const next = getWorldByNumber(openRealms + 1);
 
   return (
     <View
-      style={styles.wrapper}
-      onLayout={handleContainerLayout}
+      style={styles.fill}
+      onLayout={({ nativeEvent: { layout } }) => {
+        const size = { width: Math.round(layout.width), height: Math.round(layout.height) };
+        // A hidden tab has no size
+        if (size.width > 0 && size.height > 0 && (size.width !== box.width || size.height !== box.height)) setBox(size);
+      }}
     >
-      {/* Chapter Selection Bar */}
-      <View style={styles.chapterBarContainer}>
-        <View style={styles.chapterBar}>
-          <Pressable
-            onPress={() => setSelectedChapter(1)}
-            style={[styles.chapterBtn, selectedChapter === 1 && styles.chapterBtnActive]}
-          >
-            <Text style={[styles.chapterBtnText, selectedChapter === 1 && styles.chapterBtnTextActive]}>
-              👑 Chapter 1 (1–100)
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              if (isChapter2Unlocked) {
-                setSelectedChapter(2);
-              }
-            }}
-            style={[
-              styles.chapterBtn,
-              selectedChapter === 2 && styles.chapterBtnActive,
-              !isChapter2Unlocked && styles.chapterBtnLocked,
-            ]}
-          >
-            <Text style={[styles.chapterBtnText, selectedChapter === 2 && styles.chapterBtnTextActive]}>
-              {isChapter2Unlocked ? "🌌 Chapter 2 (101–200)" : "🔒 Chapter 2 (Locked)"}
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-
       <ScrollView
-        ref={scrollViewRef}
-        style={styles.scrollView}
-        contentOffset={initialOffset}
-        contentContainerStyle={[styles.mapContainer, { height: totalMapHeight }]}
+        ref={scrollRef}
+        style={styles.fill}
+        contentOffset={{ x: 0, y: targetScroll }}
+        contentContainerStyle={[styles.content, { height: mapHeight }]}
         showsVerticalScrollIndicator={false}
         onScroll={handleScroll}
-        scrollEventThrottle={100}
+        scrollEventThrottle={64}
+        testID="kingdom-map"
       >
-        {/* Layer 1: Visible World Realms Theme Background Artworks */}
-        {visibleWorlds.map((world) => {
-          const layout = worldLayouts.get(world.id);
-          if (!layout) return null;
+        {road
+          .filter((piece) => piece.top < scrollY + box.height + BUFFER && piece.top + piece.height > scrollY - BUFFER)
+          .map((piece) => (
+            <Svg key={piece.from} pointerEvents="none" width={box.width} height={piece.height} style={[styles.road, { top: piece.top }]}>
+              <Path d={piece.d} stroke="#7A4A1E" strokeWidth={36} strokeLinecap="round" fill="none" />
+              <Path d={piece.d} stroke="#FFD98A" strokeWidth={27} strokeLinecap="round" fill="none" />
+              <Path d={piece.d} stroke="#FFF8E1" strokeWidth={4} strokeLinecap="round" strokeDasharray="2 14" fill="none" />
+            </Svg>
+          ))}
 
-          const imgIdx = ((world.worldNumber - 1) % 5) + 1;
-          const worldThemeImage = getLevelImage(imgIdx);
-          const decors = WORLD_DECORS[world.id] || [];
-
+        {signs.map(({ number, y }) => {
+          const world = getWorldByNumber(number);
           return (
-            <View
-              key={world.id}
-              style={[
-                styles.worldSectionContainer,
-                {
-                  top: layout.topY,
-                  height: layout.height,
-                },
-              ]}
-            >
-              <ExpoImage
-                source={worldThemeImage}
-                style={styles.worldThemeImage}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-              />
-
-              <LinearGradient
-                colors={[
-                  "rgba(15, 23, 42, 0.40)",
-                  "rgba(15, 23, 42, 0.15)",
-                  "rgba(15, 23, 42, 0.50)",
-                ]}
-                style={styles.worldGradientBg}
-              >
-                <View style={styles.environmentEmbellishments} pointerEvents="none">
-                  {decors.map((d, idx) => (
-                    <Text
-                      key={idx}
-                      style={[
-                        styles.decorIcon,
-                        { top: d.top, left: d.left, right: d.right },
-                      ]}
-                    >
-                      {d.icon}
-                    </Text>
-                  ))}
-                </View>
-              </LinearGradient>
-            </View>
-          );
-        })}
-
-        {/* Layer 2: Streamlined 3-Layer Golden Viaduct Bridge Path */}
-        {visibleViaducts.map((segment) => (
-          <Svg
-            key={`viaduct_${segment.worldId}`}
-            style={[
-              styles.svgPathOverlay,
-              {
-                top: segment.topY,
-                height: segment.height,
-                width: mapWidth,
-              },
-            ]}
-            width={mapWidth}
-            height={segment.height}
-            viewBox={`0 0 ${mapWidth} ${segment.height}`}
-          >
-            {/* Outer stone viaduct foundation */}
-            <SvgPath
-              d={segment.d}
-              stroke="#1E293B"
-              strokeWidth={20}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-            {/* Golden cobblestone road surface */}
-            <SvgPath
-              d={segment.d}
-              stroke="#D97706"
-              strokeWidth={12}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-            {/* Radiant dashed central energy spine */}
-            <SvgPath
-              d={segment.d}
-              stroke="#FEF08A"
-              strokeWidth={3}
-              strokeDasharray="8,8"
-              strokeLinecap="round"
-              fill="none"
-              opacity={0.95}
-            />
-          </Svg>
-        ))}
-
-        {/* Layer 3: Visible World Gateway Archways */}
-        {visibleWorlds.map((world) => {
-          const layout = worldLayouts.get(world.id);
-          if (!layout) return null;
-          const worldEmoji = WORLD_EMOJIS[world.id] || "✨";
-
-          return (
-            <View
-              key={`gateway_${world.id}`}
-              style={[styles.worldGatewayArch, { top: layout.bannerY }]}
-              pointerEvents="none"
-            >
-              <View style={[styles.gatewayFrame, { borderColor: world.palette.accent }]}>
-                <View style={[styles.emblemBadge, { backgroundColor: world.palette.primary }]}>
-                  <Text style={styles.emblemText}>{worldEmoji}</Text>
-                </View>
-
-                <View style={styles.gatewayInfo}>
-                  <View style={styles.worldTagRow}>
-                    <Text style={styles.worldTagLine}>❖</Text>
-                    <Text style={styles.worldTagText}>
-                      REALM {world.worldNumber} • {world.worldNumber <= 5 ? "CHAPTER 1" : "CHAPTER 2"}
-                    </Text>
-                    <Text style={styles.worldTagLine}>❖</Text>
-                  </View>
-                  <Text style={styles.worldTitleText}>{world.name.toUpperCase()}</Text>
-                  <Text style={styles.worldSubtitleText}>{world.subtitle}</Text>
-                </View>
+            <View key={number} pointerEvents="none" style={[styles.sign, { top: y - SIGN_GAP / 2 }]}>
+              {number > 1 && <CloudRow width={box.width} />}
+              <View style={styles.board}>
+                <Text style={styles.boardSmall}>REALM {number}</Text>
+                <Text style={styles.boardName}>{world.name}</Text>
               </View>
             </View>
           );
         })}
 
-        {/* Layer 4: Visible Level Nodes (Lightweight Native Compass Medallions) */}
-        {visibleLevels.map((level) => {
-          const pos = levelPositions.get(level.id);
-          if (!pos) return null;
+        {isNear(TOP_SPACE + NEXT_REALM_GAP / 2) && (
+          <View pointerEvents="none" style={[styles.next, { top: TOP_SPACE - 60 }]}>
+            <CloudRow width={box.width} />
+            <View style={styles.cloudsLower}>
+              <CloudRow width={box.width} flipped />
+            </View>
+            <View style={styles.board}>
+              <Text style={styles.boardSmall}>NEXT REALM</Text>
+              <Text style={styles.boardName}>{next.name}</Text>
+              <Text style={styles.boardHint}>Win the boss fight on level {lastLevel} to clear the clouds</Text>
+            </View>
+          </View>
+        )}
 
-          const isUnlocked = level.id <= journeyState.highestUnlockedLevel;
-          const isCompleted = Boolean(journeyState.completedLevels[level.id]);
-          const isCurrent = level.id === journeyState.currentLevel;
-          const stars = journeyState.starsByLevel[level.id] || 0;
-
+        {nearLevels.map((id) => {
+          const { x, y } = place(id);
+          const isCompleted = Boolean(journeyState.completedLevels[id]);
           return (
-            <MapLevelNode
-              key={level.id}
-              level={level}
-              isUnlocked={isUnlocked}
-              isCompleted={isCompleted}
-              isCurrent={isCurrent}
-              isActive={isActive}
-              stars={stars}
-              onPress={onSelectLevel}
-              x={pos.x}
-              y={pos.y}
-            />
+            <React.Fragment key={id}>
+              <MapLevelNode
+                level={getLevelDef(id)}
+                isUnlocked={id <= highestUnlockedLevel}
+                isCompleted={isCompleted}
+                isCurrent={id === currentLevel}
+                isActive={isActive}
+                stars={journeyState.starsByLevel[id] ?? 0}
+                onPress={onSelectLevel}
+                x={x}
+                y={y}
+              />
+              {hasGift(id) && (
+                <PathGift
+                  levelId={id}
+                  status={giftStatus(kingdom, id, isCompleted)}
+                  isActive={isActive}
+                  x={x > box.width / 2 ? Math.max(38, x - 122) : Math.min(box.width - 38, x + 122)}
+                  y={y}
+                  onOpen={onOpenGift}
+                />
+              )}
+            </React.Fragment>
           );
         })}
 
-        {/* Layer 5: Animated Character Avatar Token */}
-        {isCharacterInThisChapter && (
-          <PlayerCharacterToken
-            targetXPercent={currentLevelPos.x}
-            targetY={currentLevelPos.y}
-            containerWidth={mapWidth}
-            avatarId={playerAvatar}
-            playerName={playerName}
-            isMoving={animatingLevelTransition}
-            isActive={isActive}
-            onMovementComplete={onCharacterMoveComplete}
-          />
-        )}
+        <PlayerCharacterToken
+          key={`${openRealms}-${box.width}`}
+          avatarId={playerAvatar}
+          x={target.x + (target.x > box.width / 2 ? -62 : 62)}
+          y={target.y + 22}
+          isActive={isActive}
+        />
       </ScrollView>
     </View>
   );
 }
 
+function CloudRow({ width, flipped = false }: { width: number; flipped?: boolean }) {
+  const size = Math.max(230, width * 0.66);
+  const shape = { width: size, height: size * 0.5625 };
+  return (
+    <View style={[styles.clouds, flipped && styles.flipped]}>
+      <ExpoImage source={CLOUD} style={[styles.cloud, shape, { left: -size * 0.3, top: 26 }]} />
+      <ExpoImage source={CLOUD} style={[styles.cloud, shape, { right: -size * 0.32, top: 6 }]} />
+      <ExpoImage source={CLOUD} style={[styles.cloud, shape, { left: (width - size) / 2, top: 40, opacity: 0.94 }]} />
+    </View>
+  );
+}
+
+function PathGift({ levelId, status, isActive, x, y, onOpen }: { levelId: number; status: "waiting" | "ready" | "opened"; isActive: boolean; x: number; y: number; onOpen: (levelId: number) => void }) {
+  return (
+    <View style={[styles.gift, { left: x - 27, top: y - 27 }]}>
+      {status === "ready" && isActive && <PulseRing size={54} color="#FFD84D" />}
+      <Pressable
+        testID={`map-gift-${levelId}`}
+        accessibilityRole="button"
+        accessibilityLabel={status === "opened" ? "Opened gift" : status === "ready" ? "Open your gift" : `Gift. Clear level ${levelId} to open it`}
+        disabled={status !== "ready"}
+        onPress={() => onOpen(levelId)}
+        style={[styles.giftFace, status === "opened" && styles.giftOpened]}
+      >
+        <Text style={styles.giftIcon}>{status === "opened" ? "✅" : "🎁"}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  wrapper: {
-    flex: 1,
-    backgroundColor: "#0F172A",
-  },
-  chapterBarContainer: {
-    position: "absolute",
-    top: 10,
-    left: 0,
-    right: 0,
-    zIndex: 20,
-    alignItems: "center",
-    paddingHorizontal: 16,
-  },
-  chapterBar: {
-    flexDirection: "row",
-    backgroundColor: "rgba(15, 23, 42, 0.92)",
-    borderRadius: 24,
-    padding: 4,
-    borderWidth: 1.5,
-    borderColor: "rgba(245, 158, 11, 0.35)",
-  },
-  chapterBtn: {
-    paddingVertical: 7,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-  },
-  chapterBtnActive: {
-    backgroundColor: "#F59E0B",
-  },
-  chapterBtnLocked: {
-    opacity: 0.5,
-  },
-  chapterBtnText: {
-    color: "#94A3B8",
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 0.3,
-  },
-  chapterBtnTextActive: {
-    color: "#0F172A",
-  },
-  scrollView: {
-    flex: 1,
-  },
-  mapContainer: {
-    position: "relative",
-    width: "100%",
-  },
-  svgPathOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    zIndex: 2,
-    pointerEvents: "none",
-  },
-  worldSectionContainer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    overflow: "hidden",
-  },
-  worldThemeImage: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: "100%",
-    height: "100%",
-    opacity: 0.9,
-  },
-  worldGradientBg: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  worldGatewayArch: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    alignItems: "center",
-    zIndex: 10,
-    paddingHorizontal: 20,
-  },
-  gatewayFrame: {
-    backgroundColor: "rgba(15, 23, 42, 0.94)",
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    maxWidth: 360,
-    width: "92%",
-  },
-  emblemBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-  },
-  emblemText: {
-    fontSize: 22,
-  },
-  gatewayInfo: {
-    flex: 1,
-  },
-  worldTagRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  worldTagLine: {
-    color: "#F59E0B",
-    fontSize: 8,
-  },
-  worldTagText: {
-    color: "#F59E0B",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 1.5,
-  },
-  worldTitleText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "900",
-    letterSpacing: 0.8,
-    marginTop: 1,
-  },
-  worldSubtitleText: {
-    color: "#94A3B8",
-    fontSize: 11,
-    fontWeight: "600",
-    marginTop: 1,
-  },
-  environmentEmbellishments: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  decorIcon: {
-    position: "absolute",
-    fontSize: 26,
-    opacity: 0.45,
-  },
+  fill: { flex: 1 },
+  content: { overflow: "hidden" },
+  road: { position: "absolute", left: 0 },
+  sign: { position: "absolute", left: 0, right: 0, height: SIGN_GAP, alignItems: "center", justifyContent: "center" },
+  next: { position: "absolute", left: 0, right: 0, height: 300, alignItems: "center", justifyContent: "center" },
+  clouds: { ...StyleSheet.absoluteFill },
+  cloudsLower: { ...StyleSheet.absoluteFill, top: 96 },
+  flipped: { transform: [{ scaleX: -1 }] },
+  cloud: { position: "absolute" },
+  board: { backgroundColor: "#FFFFFF", borderRadius: 20, borderBottomWidth: 5, borderBottomColor: "#D9D3F5", paddingHorizontal: 22, paddingVertical: 11, alignItems: "center", maxWidth: 300 },
+  boardSmall: { color: PURPLE, fontSize: 11, fontWeight: "900", letterSpacing: 1 },
+  boardName: { color: INK, fontSize: 21, fontWeight: "900", textAlign: "center" },
+  boardHint: { color: SOFT_INK, fontSize: 13, fontWeight: "700", textAlign: "center", marginTop: 3 },
+  gift: { position: "absolute", width: 54, height: 54, alignItems: "center" },
+  giftFace: { width: 54, height: 54, borderRadius: 17, backgroundColor: "#FFF3D6", borderWidth: 3, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  giftOpened: { opacity: 0.6 },
+  giftIcon: { fontSize: 27 },
 });
