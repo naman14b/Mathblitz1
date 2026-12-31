@@ -142,19 +142,6 @@ export function PetAndStickersRow({ onPet, onStickers }: { onPet: () => void; on
   );
 }
 
-export function FriendChallengeRow({ onPress }: { onPress: () => void }) {
-  const styles = useStyles();
-  return (
-    <HomeRow
-      testID="home-friend"
-      icon={<Text style={styles.emoji}>🤝</Text>}
-      title="Friend Challenge"
-      summary="Play the same questions as a friend, with a code"
-      onPress={onPress}
-    />
-  );
-}
-
 const useStyles = makeStyles((colors) => ({
   row: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 22, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 14 },
   rowNight: { backgroundColor: "rgba(12, 17, 38, 0.82)", borderColor: "rgba(59, 130, 246, 0.28)" },

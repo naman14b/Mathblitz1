@@ -20,6 +20,7 @@ import Animated, { FadeIn, FadeInDown, FadeInUp } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { aiCoachApi } from "../api/aiCoach";
 import { CoachDebugModal } from "./CoachDebugModal";
+import { AppKeyboard, AppTextInput } from "../components/AppKeyboard";
 import { IconButton } from "../components/ui";
 import {
   CoachingPracticeItem,
@@ -75,6 +76,12 @@ export function AICoachScreen({
   // Contextual Q&A Modal
   const [showQAModal, setShowQAModal] = useState(false);
   const [userQuery, setUserQuery] = useState("");
+  const [isTypingQA, setIsTypingQA] = useState(false);
+  const qaInput = useRef<TextInput>(null);
+  const stopTypingQA = () => {
+    setIsTypingQA(false);
+    qaInput.current?.blur(); // So that tapping the box opens the keyboard again
+  };
   const [qaAnswer, setQaAnswer] = useState<string | null>(null);
   const [isAskingQA, setIsAskingQA] = useState(false);
 
@@ -203,6 +210,7 @@ export function AICoachScreen({
 
   const handleContextualAsk = async () => {
     if (!userQuery.trim() || !activeSession || isAskingQA) return;
+    stopTypingQA();
     setIsAskingQA(true);
     const currentQ = activeSession.verified_practice[selectedPracticeIndex];
     const res = await aiCoachApi.contextualQuery(
@@ -407,6 +415,7 @@ export function AICoachScreen({
                 onPress={() => {
                   setUserQuery("");
                   setQaAnswer(null);
+                  setIsTypingQA(false);
                   setShowQAModal(true);
                 }}
                 style={({ pressed }) => [styles.askCoachLink, pressed && { opacity: 0.7 }]}
@@ -508,7 +517,10 @@ export function AICoachScreen({
                 Ask a specific question about: {currentQ?.prompt}
               </Text>
 
-              <TextInput
+              <AppTextInput
+                ref={qaInput}
+                testID="coach-question"
+                onFocus={() => setIsTypingQA(true)}
                 placeholder="e.g. Why do we divide by 100 instead of 10?"
                 placeholderTextColor={colors.muted}
                 value={userQuery}
@@ -540,6 +552,15 @@ export function AICoachScreen({
                 )}
               </Pressable>
             </View>
+            {isTypingQA && (
+              <AppKeyboard
+                value={userQuery}
+                onChange={setUserQuery}
+                capitals="sentences"
+                onDone={stopTypingQA}
+                doneLabel="Done"
+              />
+            )}
           </View>
         </Modal>
       </View>
@@ -1082,6 +1103,7 @@ const useStyles = makeStyles((colors) => ({
     borderTopRightRadius: 28,
     padding: 20,
     maxHeight: "80%",
+    flexShrink: 1,
   },
   modalNight: {
     backgroundColor: "#111827",

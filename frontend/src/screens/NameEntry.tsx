@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -12,6 +12,7 @@ import Animated, {
   cancelAnimation,
 } from "react-native-reanimated";
 import { AvatarId, AVATARS } from "@/src/game/types";
+import { AppKeyboard, AppTextInput } from "@/src/components/AppKeyboard";
 import { BrandMark, PrimaryButton, ScreenTitle } from "@/src/components/ui";
 import { useBackHandler } from "@/src/utils/useBackHandler";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -20,7 +21,6 @@ type Step = "name" | "avatar";
 
 export function NameEntry({ onSave }: { onSave: (name: string, avatar: AvatarId) => void }) {
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
   const { colors, isNight } = useTheme();
   const styles = useStyles();
   const [name, setName] = useState("");
@@ -47,18 +47,13 @@ export function NameEntry({ onSave }: { onSave: (name: string, avatar: AvatarId)
   };
 
   if (step === "name") {
-    // Position comfortably in the blue landscape region below the boy (around 44% down the screen)
-    const topSpacing = Math.max(240, windowHeight * 0.44);
-
     return (
       <View style={styles.root}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            paddingTop: topSpacing,
-            paddingBottom: insets.bottom + 28,
-            paddingHorizontal: 22,
-          }}
+          style={styles.nameScroll}
+          // The card sits just above the keyboard, which leaves the boy in view
+          contentContainerStyle={[styles.nameContent, { paddingTop: insets.top + 12 }]}
           showsVerticalScrollIndicator={false}
         >
           {/* Welcoming message & Name Question placed in the clear blue region below the boy */}
@@ -76,7 +71,8 @@ export function NameEntry({ onSave }: { onSave: (name: string, avatar: AvatarId)
             </Text>
 
             <View style={styles.inputContainer}>
-              <TextInput
+              <AppTextInput
+                testID="name-input"
                 style={[
                   styles.input,
                   {
@@ -106,6 +102,14 @@ export function NameEntry({ onSave }: { onSave: (name: string, avatar: AvatarId)
             </PrimaryButton>
           </View>
         </ScrollView>
+        <AppKeyboard
+          value={name}
+          onChange={setName}
+          maxLength={20}
+          onDone={handleNameContinue}
+          doneLabel="Done"
+          doneDisabled={name.trim().length === 0}
+        />
       </View>
     );
   }
@@ -258,6 +262,8 @@ function AvatarOption({
 
 const useStyles = makeStyles((colors) => ({
   root: { flex: 1, backgroundColor: "transparent" },
+  nameScroll: { flex: 1 },
+  nameContent: { flexGrow: 1, justifyContent: "flex-end", paddingHorizontal: 22, paddingBottom: 14 },
   blueRegionCard: {
     backgroundColor: "rgba(255, 255, 255, 0.18)",
     borderRadius: 24,

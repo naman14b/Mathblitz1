@@ -1,11 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { makeStyles, useTheme } from "@/src/theme";
 
-export type NavTab = "home" | "journey" | "ai-coach" | "sudoku-hub" | "puzzles-hub" | "leaderboards" | "achievements";
+export type NavTab = "home" | "journey" | "ai-coach" | "sudoku-hub" | "puzzles-hub" | "friend-challenge" | "leaderboards" | "achievements";
 
 type BottomNavBarProps = {
   currentTab: NavTab;
@@ -18,6 +18,7 @@ const TABS: { id: NavTab; label: string; activeIcon: keyof typeof Ionicons.glyph
   { id: "journey", label: "Kingdom", activeIcon: "map", inactiveIcon: "map-outline" },
   { id: "sudoku-hub", label: "Sudoku", activeIcon: "grid", inactiveIcon: "grid-outline" },
   { id: "puzzles-hub", label: "Puzzles", activeIcon: "shapes", inactiveIcon: "shapes-outline" },
+  { id: "friend-challenge", label: "Friends", activeIcon: "people", inactiveIcon: "people-outline" },
   { id: "achievements", label: "Badges", activeIcon: "ribbon", inactiveIcon: "ribbon-outline" },
   { id: "ai-coach", label: "Coach", activeIcon: "school", inactiveIcon: "school-outline" },
 ];
@@ -25,6 +26,9 @@ const TABS: { id: NavTab; label: string; activeIcon: keyof typeof Ionicons.glyph
 
 export function BottomNavBar({ currentTab, onSelectTab, vibrationEnabled = true }: BottomNavBarProps) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  // Seven names have to fit next to each other
+  const labelSize = width < 350 ? 8.5 : width < 410 ? 10 : 11;
   const { colors, isNight } = useTheme();
   const styles = useStyles();
 
@@ -46,6 +50,7 @@ export function BottomNavBar({ currentTab, onSelectTab, vibrationEnabled = true 
           return (
             <Pressable
               key={tab.id}
+              testID={`tab-${tab.id}`}
               onPress={() => handlePress(tab.id)}
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
@@ -62,8 +67,10 @@ export function BottomNavBar({ currentTab, onSelectTab, vibrationEnabled = true 
                 />
               </View>
               <Text
+                numberOfLines={1}
                 style={[
                   styles.tabLabel,
+                  { fontSize: labelSize },
                   { color: isActive ? "#FF6B00" : isNight ? "#8B9BB4" : "#6B7280" },
                   isActive && styles.activeLabel,
                 ]}
@@ -87,7 +94,7 @@ const useStyles = makeStyles((colors) => ({
     right: 0,
     backgroundColor: "transparent",
     alignItems: "center",
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
     marginBottom: 6,
   },
   container: {
@@ -95,7 +102,7 @@ const useStyles = makeStyles((colors) => ({
     borderWidth: 1.5,
     borderRadius: 34,
     paddingVertical: 6,
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
     width: "100%",
     maxWidth: 420,
     justifyContent: "space-around",
@@ -123,7 +130,7 @@ const useStyles = makeStyles((colors) => ({
     gap: 2,
   },
   iconContainer: {
-    width: 44,
+    width: 40,
     height: 30,
     borderRadius: 15,
     alignItems: "center",
@@ -138,7 +145,6 @@ const useStyles = makeStyles((colors) => ({
     elevation: 6,
   },
   tabLabel: {
-    fontSize: 11,
     fontWeight: "600",
   },
   activeLabel: {

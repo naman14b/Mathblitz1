@@ -19,7 +19,7 @@ import { getCurrentStreak, getStreakMilestone } from "@/src/game/progress";
 import { AdBanner } from "@/src/components/AdBanner";
 import { DailyGiftCard } from "@/src/components/DailyGiftCard";
 import { DailyQuestsCard } from "@/src/components/DailyQuestsCard";
-import { FriendChallengeRow, PetAndStickersRow, WeekendBossCard } from "@/src/components/HomeExtras";
+import { PetAndStickersRow, WeekendBossCard } from "@/src/components/HomeExtras";
 import { weekendBadgeById } from "@/src/game/weekendEvent";
 import { ProactiveCoachCard } from "@/src/components/ProactiveCoachCard";
 import { localDateString } from "@/src/utils/dates";
@@ -48,7 +48,6 @@ type HomeProps = {
   onWeekendBoss: (weekend: string) => void;
   onPet: () => void;
   onStickers: () => void;
-  onFriendChallenge: () => void;
 };
 
 
@@ -215,7 +214,6 @@ export function Home({
   onWeekendBoss,
   onPet,
   onStickers,
-  onFriendChallenge,
 }: HomeProps) {
   const insets = useSafeAreaInsets();
   const { colors, isNight, toggleThemeMode } = useTheme();
@@ -723,8 +721,6 @@ export function Home({
             <Text style={styles.heroOrbLabel}>SEC</Text>
           </Animated.View>
         </AnimatedPressableCard>
-
-        <FriendChallengeRow onPress={onFriendChallenge} />
 
         {/* Progress & Stats Section directly adjacent to 60-sec challenge */}
         <View style={styles.sectionHeading}>
