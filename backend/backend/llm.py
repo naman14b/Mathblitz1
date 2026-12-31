@@ -30,9 +30,9 @@ async def chat_completion(
     )
 
 
-async def generate_boss_taunt(level: int, player_name: str = "Player", wins: int = 10) -> str:
+async def generate_boss_taunt(level: int, wins: int = 10) -> str:
     """Generate a dynamic, sassy Math Boss taunt using centralized LLMService with caching and fallback."""
-    return await llm_service.get_boss_taunt(level=level, player_name=player_name, wins=wins)
+    return await llm_service.get_boss_taunt(level=level, wins=wins)
 
 
 async def generate_boss_reaction(
@@ -40,7 +40,6 @@ async def generate_boss_reaction(
     correct: int,
     total: int,
     won: bool,
-    player_name: str = "Player",
 ) -> str:
     """Generate dynamic reaction when player finishes the Math Boss encounter using centralized LLMService."""
     return await llm_service.get_boss_reaction(
@@ -48,5 +47,4 @@ async def generate_boss_reaction(
         correct=correct,
         total=total,
         won=won,
-        player_name=player_name,
     )

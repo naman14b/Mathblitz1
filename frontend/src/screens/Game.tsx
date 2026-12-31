@@ -133,7 +133,7 @@ export function Game({ age, profile, onFinish, onBack }: { age: AgeGroupId; prof
     };
   }, []);
 
-  const answer = async (option: string, event: any) => {
+  const answer = (option: string, event: any) => {
     if (feedback || finished.current) return;
     const isCorrect = Number(option) === question.answer;
     const elapsed = Date.now() - questionStarted.current;
@@ -181,14 +181,14 @@ export function Game({ age, profile, onFinish, onBack }: { age: AgeGroupId; prof
         if (profile.settings.vibration) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
       } else {
         playSound("correct", profile.settings.sound);
-        if (profile.settings.vibration) await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        if (profile.settings.vibration) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       }
     } else {
       current.combo = 0; current.tokens -= 1; setEarned(0); setLives((value) => Math.max(0, value - 1));
       setCurrentCombo(0);
       triggerShake();
       playSound("wrong", profile.settings.sound);
-      if (profile.settings.vibration) await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      if (profile.settings.vibration) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     }
     RNAnimated.sequence([RNAnimated.spring(pop, { toValue: 1.06, useNativeDriver: true }), RNAnimated.spring(pop, { toValue: 1, useNativeDriver: true })]).start();
     const advTimer = setTimeout(() => {

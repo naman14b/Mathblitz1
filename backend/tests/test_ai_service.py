@@ -48,12 +48,12 @@ def test_ttl_cache_hash_helper():
 def test_boss_taunt_with_fallback_and_cache():
     async def _run():
         ai_cache.clear()
-        taunt1 = await llm_service.get_boss_taunt(level=1, player_name="Tester", wins=10)
+        taunt1 = await llm_service.get_boss_taunt(level=1, wins=10)
         assert isinstance(taunt1, str)
         assert len(taunt1) > 8
 
         # Second call for same level and wins bracket MUST hit cache instantly
-        taunt2 = await llm_service.get_boss_taunt(level=1, player_name="Tester", wins=10)
+        taunt2 = await llm_service.get_boss_taunt(level=1, wins=10)
         assert taunt2 == taunt1
     asyncio.run(_run())
 
@@ -61,12 +61,12 @@ def test_boss_taunt_with_fallback_and_cache():
 def test_boss_reaction_with_fallback_and_cache():
     async def _run():
         ai_cache.clear()
-        react1 = await llm_service.get_boss_reaction(level=2, correct=15, total=20, won=True, player_name="Tester")
+        react1 = await llm_service.get_boss_reaction(level=2, correct=15, total=20, won=True)
         assert isinstance(react1, str)
         assert len(react1) > 8
 
         # Second call should match cached
-        react2 = await llm_service.get_boss_reaction(level=2, correct=15, total=20, won=True, player_name="Tester")
+        react2 = await llm_service.get_boss_reaction(level=2, correct=15, total=20, won=True)
         assert react2 == react1
     asyncio.run(_run())
 
@@ -117,12 +117,10 @@ def test_coach_qa_caching():
 
 
 def test_compact_prompts():
-    taunt_p = build_boss_taunt_prompt(2, "Alex", 20)
-    assert "Alex" in taunt_p
+    taunt_p = build_boss_taunt_prompt(2, 20)
     assert len(taunt_p.split()) < 30
 
-    reaction_p = build_boss_reaction_prompt(1, 15, 20, True, "Alex")
-    assert "Alex" in reaction_p
+    reaction_p = build_boss_reaction_prompt(1, 15, 20, True)
     assert len(reaction_p.split()) < 30
 
     lesson_p = build_coach_lesson_prompt("Percentages", "percentages.conversion", "P/100", "Master conversion", "Adding 100")

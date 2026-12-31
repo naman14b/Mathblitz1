@@ -10,19 +10,19 @@ MATH_BOSS_SYSTEM_PROMPT = (
     "Respond in exactly 1-2 punchy sentences. No quotation marks, no greetings, no introductory text."
 )
 
-def build_boss_taunt_prompt(level: int, player_name: str, wins: int) -> str:
+def build_boss_taunt_prompt(level: int, wins: int) -> str:
     """Compact prompt for Boss encounter taunt (~35 tokens)."""
     return (
-        f"Boss Level {level}. Opponent: {player_name} ({wins} wins). "
+        f"Boss Level {level}. Opponent: a player with {wins} wins. "
         "Deliver a snappy 1-2 sentence theatrical taunt challenging their mental math speed."
     )
 
-def build_boss_reaction_prompt(level: int, correct: int, total: int, won: bool, player_name: str) -> str:
+def build_boss_reaction_prompt(level: int, correct: int, total: int, won: bool) -> str:
     """Compact prompt for Boss match outcome reaction (~30 tokens)."""
     outcome = "beat you" if won else "lost to you"
     sentiment = "dramatic defeat and rage" if won else "mocking victory and triumph"
     return (
-        f"Boss Level {level}. Result: {player_name} scored {correct}/{total} and {outcome}. "
+        f"Boss Level {level}. Result: the player scored {correct}/{total} and {outcome}. "
         f"Express {sentiment} in 1-2 funny sentences."
     )
 

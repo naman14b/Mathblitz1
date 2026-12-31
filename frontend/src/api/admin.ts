@@ -97,8 +97,8 @@ export const leaderboardApi = {
 };
 
 export const mathBossApi = {
-  getChallenge: (level: number, playerName: string, wins: number) =>
-    request<BossChallenge>(`/math-boss/challenge?level=${level}&player_name=${encodeURIComponent(playerName)}&wins=${wins}`),
+  getChallenge: (level: number, wins: number) =>
+    request<BossChallenge>(`/math-boss/challenge?level=${level}&wins=${wins}`),
   submitResult: (level: number, correct: number, total: number) =>
     request<BossResult>("/math-boss/result", {
       method: "POST",
