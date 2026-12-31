@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { ReactNode, useEffect, useReducer, useState } from "react";
 import { AppState, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { PetArt } from "@/src/components/PetArt";
-import { PrimaryButton, SoftButton } from "@/src/components/ui";
+import { DialogClose, PrimaryButton } from "@/src/components/ui";
 import { useCollection } from "@/src/game/collectionStore";
 import { petLevel, petStage } from "@/src/game/pet";
 import { isPagePrizeReady, STICKER_COUNT, STICKER_PAGES } from "@/src/game/stickers";
@@ -101,8 +101,8 @@ export function WeekendBossCard({ isActive, onFight }: { isActive: boolean; onFi
               >
                 {won ? "You beat this boss!" : ready ? "Fight the boss" : opens}
               </PrimaryButton>
-              <SoftButton testID="weekend-close" onPress={close}>Close</SoftButton>
             </ScrollView>
+            <DialogClose testID="weekend-close" onPress={close} />
           </View>
         </View>
       </Modal>

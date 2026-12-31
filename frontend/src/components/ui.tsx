@@ -47,6 +47,17 @@ export function SoftButton({ children, onPress, icon, style, testID }: PropsWith
   );
 }
 
+/** The X in a dialog's top right corner. Put it after the dialog's ScrollView, so it doesn't scroll away. */
+export function DialogClose({ onPress, testID }: { onPress: () => void; testID?: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel="Close" onPress={onPress} style={({ pressed }) => [styles.dialogClose, pressed && { opacity: 0.6 }]}>
+      <Ionicons name="close" size={22} color={colors.onSurface} />
+    </Pressable>
+  );
+}
+
 export function ScreenTitle({
   eyebrow,
   title,
@@ -98,6 +109,7 @@ const useStyles = makeStyles((colors) => ({
   iconButton: { width: 44, height: 44, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   primaryButton: { minHeight: 54, borderRadius: 18, paddingHorizontal: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
   primaryText: { fontSize: 16, fontWeight: "800" },
+  dialogClose: { position: "absolute", top: 10, right: 10, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   softButton: { minHeight: 46, borderRadius: 15, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   softText: { fontSize: 14, fontWeight: "800" },
   header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingVertical: 14 },

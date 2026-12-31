@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { AppState, Modal, Pressable, ScrollView, Text, View } from "react-native";
-import { PrimaryButton, SoftButton } from "@/src/components/ui";
+import { DialogClose, PrimaryButton } from "@/src/components/ui";
 import { isChestReady, QUEST_CHEST_TOKENS, questsDone, questsOf, QuestTarget } from "@/src/game/quests";
 import { openQuestChest, refreshQuests, useQuestDay } from "@/src/game/questStore";
 import { playSound } from "@/src/game/sounds";
@@ -145,8 +145,8 @@ export function DailyQuestsCard({ age, isActive, onGo, onGrantTokens }: Props) {
                     : "Streak freeze used this week. You get a new one on Monday."}
                 </Text>
               </View>
-              <SoftButton testID="quests-close" onPress={() => setOpen(false)}>Close</SoftButton>
             </ScrollView>
+            <DialogClose testID="quests-close" onPress={() => setOpen(false)} />
           </View>
         </View>
       </Modal>
