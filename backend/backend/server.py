@@ -47,6 +47,7 @@ from .models import (
     UploadedFile,
     utc_now,
 )
+from .leaderboard_rules import MAX_SCORES, public_name
 from .learning_engine import LearningEngine, RawAttempt
 from .taxonomy import CONCEPT_TAXONOMY, classify_error
 from .ai_coach.graph import coaching_workflow, get_llm
@@ -571,9 +572,11 @@ async def submit_score(payload: LeaderboardEntry, session: AsyncSession = Depend
         raise HTTPException(status_code=400, detail="Invalid age_group")
     if payload.game_mode not in VALID_GAME_MODES:
         raise HTTPException(status_code=400, detail="Invalid game_mode")
+    if payload.score > MAX_SCORES[payload.game_mode]:
+        raise HTTPException(status_code=400, detail="Score is higher than a round allows")
 
     entry = LeaderboardEntryModel(
-        username=payload.username.strip(),
+        username=public_name(payload.username),
         score=payload.score,
         age_group=payload.age_group,
         game_mode=payload.game_mode,
@@ -608,7 +611,8 @@ async def get_leaderboard(
         stmt = stmt.where(LeaderboardEntryModel.age_group == age_group)
 
     if game_mode and game_mode in VALID_GAME_MODES:
-        stmt = stmt.where(LeaderboardEntryModel.game_mode == game_mode)
+        # Older entries were saved before scores were checked
+        stmt = stmt.where(LeaderboardEntryModel.game_mode == game_mode, LeaderboardEntryModel.score <= MAX_SCORES[game_mode])
 
     stmt = stmt.order_by(desc(LeaderboardEntryModel.score)).limit(limit)
     res = await session.execute(stmt)
@@ -617,7 +621,7 @@ async def get_leaderboard(
     return [
         LeaderboardRow(
             rank=i + 1,
-            username=e.username,
+            username=public_name(e.username),
             score=e.score,
             age_group=e.age_group,
             game_mode=e.game_mode,
@@ -636,7 +640,7 @@ async def math_boss_challenge(
 ) -> BossChallenge:
     challenge = build_challenge(level=level, player_name=player_name, wins=wins)
     # Generate dynamic, personalized taunt using OpenRouter
-    llm_taunt = await generate_boss_taunt(level=level, player_name=player_name, wins=wins)
+    llm_taunt = await generate_boss_taunt(level=level, wins=wins)
     if llm_taunt:
         challenge.taunt = llm_taunt
     return challenge
@@ -662,7 +666,6 @@ async def math_boss_result(
         correct=payload.correct,
         total=payload.total,
         won=result.won,
-        player_name=payload.player_name,
     )
     if llm_reaction:
         result.boss_message = llm_reaction

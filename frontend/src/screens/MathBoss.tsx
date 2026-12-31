@@ -76,7 +76,6 @@ export function MathBossScreen({ profile, onComplete, onLeave, weekend }: MathBo
   const winTokens = weekend ? WEEKEND_BOSS_TOKENS : 10;
   const lossTokens = weekend ? 0 : 10;
   const age = profile.ageGroup ?? "8-10";
-  const playerName = profile.playerName || "Player";
   const wins = profile.totalWins || 10;
 
   // Screen phase: "intro" | "battle" | "victory" | "defeat"
@@ -128,7 +127,7 @@ export function MathBossScreen({ profile, onComplete, onLeave, weekend }: MathBo
 
     // Fetch challenge from backend or generate locally
     let mounted = true;
-    mathBossApi.getChallenge(level, playerName, wins)
+    mathBossApi.getChallenge(level, wins)
       .then((data) => {
         // The server picks the boss, but its questions don't know the player's age
         if (mounted) setChallenge({ ...data, questions: createBossQuestions(age, level) });
@@ -149,7 +148,7 @@ export function MathBossScreen({ profile, onComplete, onLeave, weekend }: MathBo
       });
 
     return () => { mounted = false; };
-  }, [level, playerName, wins, age, weekend]);
+  }, [level, wins, age, weekend]);
 
   // Answers for the Coach, saved when the battle ends
   const attemptsRef = useRef<QuestionAttempt[]>([]);
@@ -461,7 +460,7 @@ export function MathBossScreen({ profile, onComplete, onLeave, weekend }: MathBo
       {phase === "victory" && (
         <View style={styles.contentCenter}>
           <Animated.View style={[styles.bossAvatarBox, bossAnimatedStyle]}>
-            <Text style={styles.bossAvatarText}>{challenge?.boss_avatar || "🤖"}</Text>
+            <Text style={styles.bossAvatarText}>{challenge?.boss_avatar || challenge?.boss_emoji || "🤖"}</Text>
           </Animated.View>
 
           <Text style={styles.victoryTitle}>BOSS DEFEATED!</Text>
@@ -492,7 +491,7 @@ export function MathBossScreen({ profile, onComplete, onLeave, weekend }: MathBo
       {phase === "defeat" && (
         <View style={styles.contentCenter}>
           <Animated.View style={[styles.bossAvatarBox, bossAnimatedStyle]}>
-            <Text style={styles.bossAvatarText}>{challenge?.boss_avatar || "👹"}</Text>
+            <Text style={styles.bossAvatarText}>{challenge?.boss_avatar || challenge?.boss_emoji || "👹"}</Text>
           </Animated.View>
 
           {/* Floating Tokens being eaten animation */}

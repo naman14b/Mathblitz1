@@ -198,13 +198,13 @@ class LLMService:
 
     # ── High-Level Feature Endpoints ──────────────────────────────────────────
 
-    async def get_boss_taunt(self, level: int, player_name: str = "Player", wins: int = 10) -> str:
+    async def get_boss_taunt(self, level: int, wins: int = 10) -> str:
         """Fetch or generate dynamic Math Boss taunt with caching & deterministic fallback."""
         # Non-PII Cache key: level and bracketed wins (e.g., 10, 20, 30)
         wins_bracket = (wins // 10) * 10
         cache_key = f"boss_taunt:lvl_{level}:wins_{wins_bracket}"
 
-        prompt = build_boss_taunt_prompt(level, player_name, wins)
+        prompt = build_boss_taunt_prompt(level, wins)
         messages = [
             {"role": "system", "content": MATH_BOSS_SYSTEM_PROMPT},
             {"role": "user", "content": prompt},
@@ -218,7 +218,7 @@ class LLMService:
         tier = min(level, 3)
         choices = FALLBACK_TAUNTS.get(tier, FALLBACK_TAUNTS[1])
         template = random.choice(choices)
-        fallback_text = template.format(level=level, player=player_name, wins=wins)
+        fallback_text = template.format(level=level, wins=wins)
         ai_cache.set(cache_key, fallback_text, ttl_seconds=FEATURE_CONFIGS["boss_taunt"]["cache_ttl"])
         return fallback_text
 
@@ -228,14 +228,13 @@ class LLMService:
         correct: int,
         total: int,
         won: bool,
-        player_name: str = "Player",
     ) -> str:
         """Fetch or generate dynamic Math Boss reaction with caching & deterministic fallback."""
         # Score bracket for caching without player-specific leaks
         score_bracket = (correct * 10) // max(total, 1)
         cache_key = f"boss_reaction:lvl_{level}:won_{won}:b_{score_bracket}"
 
-        prompt = build_boss_reaction_prompt(level, correct, total, won, player_name)
+        prompt = build_boss_reaction_prompt(level, correct, total, won)
         messages = [
             {"role": "system", "content": MATH_BOSS_SYSTEM_PROMPT},
             {"role": "user", "content": prompt},
