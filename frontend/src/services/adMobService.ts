@@ -6,6 +6,7 @@ import {
   getActiveAdUnits,
   isTestMode,
 } from "@/src/config/adMob";
+import { createAdInterval } from "./adInterval";
 
 type AdMobModule = typeof import("react-native-google-mobile-ads");
 
@@ -14,7 +15,7 @@ let initPromise: Promise<boolean> | null = null;
 // Google's consent answer. No ad may be requested while this is false.
 let adsAllowed = true;
 let latestAgeGroup: string | null | undefined = undefined;
-let lastInterstitialShownAt = 0;
+const adInterval = createAdInterval(ADMOB_CONFIG.interstitialIntervalMs);
 let preloadedInterstitial: any = null;
 let isPreloadingInterstitial = false;
 let preloadedRewarded: any = null;
@@ -233,15 +234,13 @@ export function preloadMidtermInterstitial() {
 /**
  * Show Midterm Interstitial Ad at a natural game break.
  *
- * Frequency protected: Will only show if at least `interstitialCooldownMs` (3 minutes)
- * have elapsed since the last interstitial.
+ * Every game calls this when it ends. The ad shows only if `interstitialIntervalMs` (3 minutes)
+ * has passed since the app opened or since the last full-screen ad of any kind.
  * Never blocks the game; fails immediately if ad is not ready.
  */
 export function showMidtermInterstitial(): Promise<boolean> {
   return new Promise((resolve) => {
-    const now = Date.now();
-    // Frequency capping protection
-    if (now - lastInterstitialShownAt < ADMOB_CONFIG.interstitialCooldownMs) {
+    if (!adInterval.isDue()) {
       resolve(false);
       return;
     }
@@ -265,7 +264,7 @@ export function showMidtermInterstitial(): Promise<boolean> {
         unsubClosed();
         unsubError();
         if (shown) {
-          lastInterstitialShownAt = Date.now();
+          adInterval.restart();
         }
         preloadMidtermInterstitial();
         resolve(shown);
@@ -398,6 +397,7 @@ export function showDailyChallengeRewardedAd(onReward: () => void): Promise<bool
       );
 
       const unsubClosed = rewarded.addAdEventListener(ads.AdEventType.CLOSED, () => {
+        adInterval.restart();
         finish(rewardEarned);
       });
 

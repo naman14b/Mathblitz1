@@ -15,6 +15,7 @@ import Reanimated, {
 import { ChallengeTier } from "@/src/api/types";
 import { ExtendedChallengeQuestion, getChallengeQuestions, getRapidFireQuestions } from "@/src/game/challenges";
 import { playSound } from "@/src/game/sounds";
+import { showInterstitialAd } from "@/src/services/ads";
 import { recordForCoach } from "@/src/game/coachRecording";
 import { LocalProfile, QuestionAttempt } from "@/src/game/types";
 import { IconButton, PrimaryButton, ScreenTitle } from "@/src/components/ui";
@@ -139,15 +140,19 @@ export function ChallengeGame({
   const xpMultiplier = tier === "7-day" ? 50 : 25;
   const rapidFireBonus = rapidFire ? 1.5 : 1;
 
-  const advance = useCallback(() => {
+  const isOverRef = useRef(false);
+  const advance = useCallback(async () => {
+    if (isOverRef.current) return;
     const limit = questions[index].time_limit_seconds;
     stats.current.seconds += answeredAt.current === null ? limit : Math.min(limit, (answeredAt.current - startedAt.current) / 1000);
     setSelected(null);
     setFeedback(null);
     if (index + 1 >= questions.length) {
+      isOverRef.current = true;
       recordForCoach(profile, attempts.current, rapidFire ? "rapid" : "challenge");
       const baseXp = stats.current.correct * xpMultiplier;
       const finalXp = Math.round(baseXp * rapidFireBonus);
+      await showInterstitialAd();
       onFinish({ tier, correct: stats.current.correct, total: questions.length, xp: finalXp, seconds: Math.round(stats.current.seconds) });
       return;
     }

@@ -15,6 +15,7 @@ import type { LocalProfile, QuestionAttempt } from "@/src/game/types";
 import { ComboCelebration } from "@/src/components/ComboCelebration";
 import { GameBackGuard } from "@/src/components/GameBackGuard";
 import { SnakeChaseVideo } from "@/src/components/SnakeChaseVideo";
+import { useAfterAdBreak } from "@/src/services/useAfterAdBreak";
 import { SnakeEnding } from "@/src/components/SnakeEnding";
 
 type Props = {
@@ -80,6 +81,7 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
   const [gameStatus, setGameStatus] = useState<"playing" | "won" | "lost">("playing");
   // The escape or jail clip plays before the result card opens
   const [endingDone, setEndingDone] = useState(false);
+  const showResult = useAfterAdBreak(endingDone);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean | null>(null);
 
@@ -427,7 +429,7 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
         )}
 
         {/* Win Screen Overlay */}
-        {gameStatus === "won" && endingDone && (
+        {gameStatus === "won" && showResult && (
           <View style={styles.resultContainer}>
             <View style={styles.resultCardWin}>
               <View style={styles.resultIconOrbWin}>
@@ -461,7 +463,7 @@ export default function DailyChallenge({ profile, onComplete, onBack, rewardClai
         )}
 
         {/* Loss Screen Overlay */}
-        {gameStatus === "lost" && endingDone && (
+        {gameStatus === "lost" && showResult && (
           <View style={styles.resultContainer}>
             <View style={styles.resultCardLoss}>
               <View style={styles.resultIconOrbLoss}>

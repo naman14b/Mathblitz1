@@ -52,8 +52,8 @@ function resolveAdMobMode(): AdMobMode {
 export const ADMOB_CONFIG = {
   mode: resolveAdMobMode(),
 
-  // Minimum interval (in ms) between interstitial ad displays to prevent spam
-  interstitialCooldownMs: 180_000, // 3 minutes
+  // How often a full-screen ad is due. It shows at the end of the game being played.
+  interstitialIntervalMs: 180_000, // 3 minutes
 
   // Maximum content rating for all ad requests (G = General Audiences / Family-safe)
   maxAdContentRating: "G",
