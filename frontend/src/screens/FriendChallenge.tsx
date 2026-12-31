@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppKeyboard, AppTextInput } from "@/src/components/AppKeyboard";
 import { PrimaryButton, ScreenHeader, SoftButton } from "@/src/components/ui";
 import { getFriendResult, saveFriendResult } from "@/src/game/collectionStore";
 import {
@@ -38,12 +39,16 @@ const levelLabel = (level: FriendLevel) => FRIEND_LEVELS.find(({ id }) => id ===
 
 type Props = {
   profile: LocalProfile;
+  /** This tab stays mounted while hidden, so a challenge that was made is still here later. */
+  isActive: boolean;
   onBack: () => void;
   onFinished: (correct: number, xp: number) => void;
+  /** Hides the nav bar while playing or typing. */
+  onFullScreenChange: (fullScreen: boolean) => void;
 };
 
 /** Two players answer the same questions, using a code they send each other themselves. */
-export function FriendChallenge({ profile, onBack, onFinished }: Props) {
+export function FriendChallenge({ profile, isActive, onBack, onFinished, onFullScreenChange }: Props) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -54,6 +59,16 @@ export function FriendChallenge({ profile, onBack, onFinished }: Props) {
   const [text, setText] = useState(invite.code);
   const [error, setError] = useState("");
   const [shareNote, setShareNote] = useState("");
+  const [typing, setTyping] = useState(false);
+  const input = useRef<TextInput>(null);
+  const menu = useRef<ScrollView>(null);
+  const fullScreen = typing || !!round?.playing;
+  useEffect(() => onFullScreenChange(fullScreen), [fullScreen, onFullScreenChange]);
+
+  const stopTyping = () => {
+    setTyping(false);
+    input.current?.blur();
+  };
 
   const game = round?.game;
   const questions = useMemo(() => (game ? friendQuestions(game) : []), [game]);
@@ -76,8 +91,9 @@ export function FriendChallenge({ profile, onBack, onFinished }: Props) {
   };
 
   useBackHandler(() => {
-    if (round?.playing) return false; // The game asks first
-    if (round) leaveRound();
+    if (!isActive || round?.playing) return false; // The game asks first
+    if (typing) stopTyping();
+    else if (round) leaveRound();
     else onBack();
     return true;
   });
@@ -93,6 +109,7 @@ export function FriendChallenge({ profile, onBack, onFinished }: Props) {
     setError("");
     setText("");
     setShareNote("");
+    setTyping(false);
     setRound({ game: code.game, created: false, playing: !mine, friend: code.result, mine });
   };
 
@@ -186,9 +203,16 @@ export function FriendChallenge({ profile, onBack, onFinished }: Props) {
 
   const age = profile.ageGroup ?? "8-10";
   return (
-    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: typing ? 0 : insets.bottom }]}>
       <ScreenHeader title="Friend Challenge" subtitle="Play the same questions as a friend" emoji="🤝" onBack={onBack} />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView
+        ref={menu}
+        style={styles.menu}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, typing && styles.contentTyping]}
+        // The keyboard makes this area smaller, so bring the code box back into view
+        onLayout={() => typing && menu.current?.scrollToEnd({ animated: true })}
+      >
         <View style={styles.card}>
           <Text style={styles.cardTitle}>⚔️ Start a new challenge</Text>
           <Text style={styles.sub}>
@@ -214,7 +238,9 @@ export function FriendChallenge({ profile, onBack, onFinished }: Props) {
         </View>
         <View style={styles.card}>
           <Text style={styles.cardTitle}>🔑 Got a code?</Text>
-          <TextInput
+          <AppTextInput
+            ref={input}
+            onFocus={() => setTyping(true)}
             testID="friend-code-input"
             accessibilityLabel="Friend's code"
             value={text}
@@ -233,8 +259,23 @@ export function FriendChallenge({ profile, onBack, onFinished }: Props) {
           {error ? <Text testID="friend-error" style={styles.error}>{error}</Text> : null}
           <PrimaryButton testID="friend-enter" disabled={!text.trim()} onPress={enterCode}>Use this code</PrimaryButton>
         </View>
-        <Text style={[styles.sub, styles.center]}>There is no chat, and a code never contains your name.</Text>
+        {!typing && <Text style={[styles.sub, styles.center]}>There is no chat, and a code never contains your name.</Text>}
       </ScrollView>
+      {typing && (
+        <AppKeyboard
+          layout="code"
+          value={text}
+          maxLength={12}
+          onChange={(value) => {
+            setText(value);
+            setError("");
+          }}
+          onDone={enterCode}
+          doneLabel="Use this code"
+          doneDisabled={!text.trim()}
+          onHide={stopTyping}
+        />
+      )}
     </View>
   );
 }
@@ -252,7 +293,9 @@ function Score({ label, result, best }: { label: string; result: FriendResult; b
 
 const useStyles = makeStyles((colors) => ({
   root: { flex: 1, backgroundColor: "transparent" },
-  content: { paddingHorizontal: 20, paddingBottom: 40, gap: 14 },
+  content: { paddingHorizontal: 20, paddingBottom: 110, gap: 14 },
+  menu: { flex: 1 },
+  contentTyping: { paddingBottom: 14 },
   card: { borderRadius: 22, padding: 18, gap: 12, backgroundColor: colors.surfaceSecondary, borderWidth: 1.5, borderColor: colors.border },
   cardTitle: { color: colors.onSurface, fontSize: 18, fontWeight: "900" },
   sub: { color: colors.muted, fontSize: 13, lineHeight: 18, fontWeight: "700" },

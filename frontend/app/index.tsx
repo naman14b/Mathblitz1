@@ -207,7 +207,6 @@ const GAME_SCREENS = new Set<Screen>([
   "puzzle-game",
   "math-boss",
   "weekend-boss",
-  "friend-challenge",
   "journey-map",
   "journey-play",
 ]);
@@ -918,12 +917,15 @@ function AppShell({
   weekend, openWeekendBoss, finishWeekendBoss, finishFriendChallenge, spendTokens, changeAvatar, setChallengeRapidFire,
 }: AppShellProps) {
   const { isNight } = useTheme();
+  // While a friend game is played or a code is typed
+  const [friendFullScreen, setFriendFullScreen] = useState(false);
   const showNavBar =
     screen === "home" ||
     screen === "journey-map" ||
     screen === "ai-coach" ||
     screen === "sudoku-hub" ||
     screen === "puzzles-hub" ||
+    (screen === "friend-challenge" && !friendFullScreen) ||
     screen === "leaderboards" ||
     screen === "achievements" ||
     screen === "theme-store";
@@ -937,11 +939,13 @@ function AppShell({
           ? "sudoku-hub"
           : screen === "puzzles-hub"
             ? "puzzles-hub"
-            : screen === "leaderboards"
-              ? "leaderboards"
-              : screen === "achievements" || screen === "theme-store"
-                ? "achievements"
-                : "home";
+            : screen === "friend-challenge"
+              ? "friend-challenge"
+              : screen === "leaderboards"
+                ? "leaderboards"
+                : screen === "achievements" || screen === "theme-store"
+                  ? "achievements"
+                  : "home";
 
   const [pendingUnlock, setPendingUnlock] = useState<{ name: string; cost: number; unlock: () => Promise<void> } | null>(null);
   const [visitedTabs, setVisitedTabs] = useState<Record<string, boolean>>({ home: true });
@@ -952,6 +956,7 @@ function AppShell({
       screen === "journey-map" ||
       screen === "sudoku-hub" ||
       screen === "puzzles-hub" ||
+      screen === "friend-challenge" ||
       screen === "achievements" ||
       screen === "ai-coach" ||
       screen === "leaderboards"
@@ -965,6 +970,7 @@ function AppShell({
     screen === "journey-map" ||
     screen === "sudoku-hub" ||
     screen === "puzzles-hub" ||
+    screen === "friend-challenge" ||
     screen === "achievements" ||
     screen === "ai-coach" ||
     screen === "leaderboards";
@@ -992,7 +998,6 @@ function AppShell({
             onWeekendBoss={openWeekendBoss}
             onPet={() => setScreen("pet")}
             onStickers={() => setScreen("stickers")}
-            onFriendChallenge={() => setScreen("friend-challenge")}
             onSudoku={() => setScreen("sudoku-hub")}
             onMathsPuzzles={() => setScreen("puzzles-hub")}
             onAICoach={(conceptId?: string) => {
@@ -1105,6 +1110,18 @@ function AppShell({
                 },
               });
             }}
+          />
+        </HubTab>
+      )}
+
+      {visitedTabs["friend-challenge"] && (
+        <HubTab isActive={screen === "friend-challenge"}>
+          <FriendChallenge
+            profile={profile}
+            isActive={screen === "friend-challenge"}
+            onBack={() => setScreen("home")}
+            onFinished={finishFriendChallenge}
+            onFullScreenChange={setFriendFullScreen}
           />
         </HubTab>
       )}
@@ -1356,10 +1373,6 @@ function AppShell({
       );
     }
 
-    if (screen === "friend-challenge") {
-      return <FriendChallenge profile={profile} onBack={() => setScreen("home")} onFinished={finishFriendChallenge} />;
-    }
-
     if (screen === "pet") {
       return <PetScreen tokens={profile.tokens} onBack={() => setScreen("home")} onSpendTokens={spendTokens} />;
     }
@@ -1420,7 +1433,7 @@ function AppShell({
   return (
     <PhoneScreenWrapper
       isNight={isNight}
-      paused={GAME_SCREENS.has(screen)}
+      paused={GAME_SCREENS.has(screen) || (screen === "friend-challenge" && friendFullScreen)}
       dimmed={!WALLPAPER_SCREENS.has(screen)}
       darkScreen={DARK_SCREENS.has(screen)}
     >
