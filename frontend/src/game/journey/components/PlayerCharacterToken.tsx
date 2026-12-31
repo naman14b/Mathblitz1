@@ -1,189 +1,68 @@
-/**
- * FunGanit Kingdom - Player Character Token Component
- *
- * Renders the player's equipped avatar on the map and animates
- * physical walking / hopping movement between level nodes.
- */
+import React, { useEffect, useRef } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import { PetArt } from "@/src/components/PetArt";
+import { useCollection } from "@/src/game/collectionStore";
+import { petLevel, petStage } from "@/src/game/pet";
+import { AvatarId, AVATARS } from "@/src/game/types";
 
-import React, { useEffect } from "react";
-import { StyleSheet, Text, View, Pressable } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSequence,
-  withSpring,
-  withTiming,
-  cancelAnimation,
-  Easing,
-  runOnJS,
-} from "react-native-reanimated";
-import { AVATARS, AvatarId } from "@/src/game/types";
+const SIZE = 66;
+const WALK_MS = 1300;
+const HOPS = 4;
 
-interface PlayerCharacterTokenProps {
-  avatarId?: AvatarId;
-  playerName?: string;
-  targetXPercent: number; // 0 to 1
-  targetY: number; // Absolute Y pixels
-  containerWidth: number;
-  onMovementComplete?: () => void;
-  isMoving?: boolean;
-  isActive?: boolean;
-}
+/** The player's pet on the map, or the player's avatar before a pet is chosen. It hops along to the next level. */
+export function PlayerCharacterToken({ avatarId, x, y, isActive }: { avatarId?: AvatarId; x: number; y: number; isActive: boolean }) {
+  const { pet } = useCollection();
+  const avatar = AVATARS.find((a) => a.id === avatarId) ?? AVATARS[0];
+  const posX = useSharedValue(x);
+  const posY = useSharedValue(y);
+  const hop = useSharedValue(0);
+  const last = useRef({ x, y });
 
-export function PlayerCharacterToken({
-  avatarId,
-  playerName = "Player",
-  targetXPercent,
-  targetY,
-  containerWidth,
-  onMovementComplete,
-  isMoving = false,
-  isActive = true,
-}: PlayerCharacterTokenProps) {
-  // Find avatar metadata
-  const avatarDef = AVATARS.find((a) => a.id === avatarId) || AVATARS[0];
-
-  const targetX = targetXPercent * containerWidth;
-
-  const posX = useSharedValue(targetX);
-  const posY = useSharedValue(targetY);
-  const hopY = useSharedValue(0);
-  const scale = useSharedValue(1);
-
-  // Animate movement when target position changes
   useEffect(() => {
-    if (Math.abs(posX.value - targetX) > 1 || Math.abs(posY.value - targetY) > 1) {
-      // Hopping animation during travel
-      hopY.value = withRepeat(
-        withSequence(
-          withTiming(-16, { duration: 180, easing: Easing.out(Easing.quad) }),
-          withTiming(0, { duration: 180, easing: Easing.in(Easing.quad) })
-        ),
-        4,
-        true
-      );
-
-      // Smooth path interpolation
-      posX.value = withTiming(targetX, { duration: 1400, easing: Easing.inOut(Easing.cubic) });
-      posY.value = withTiming(targetY, { duration: 1400, easing: Easing.inOut(Easing.cubic) }, (finished) => {
-        if (finished) {
-          // Celebration hop on arrival
-          hopY.value = withSequence(
-            withSpring(-24, { damping: 8, stiffness: 150 }),
-            withSpring(0, { damping: 12 })
-          );
-          scale.value = withSequence(
-            withTiming(1.25, { duration: 180 }),
-            withTiming(1.0, { duration: 200 })
-          );
-          if (onMovementComplete) {
-            runOnJS(onMovementComplete)();
-          }
-        }
-      });
+    const isFar = Math.abs(last.current.x - x) > 1 || Math.abs(last.current.y - y) > 1;
+    last.current = { x, y };
+    const idle = () =>
+      withRepeat(withSequence(withTiming(-5, { duration: 900, easing: Easing.inOut(Easing.sin) }), withTiming(0, { duration: 900, easing: Easing.inOut(Easing.sin) })), -1, false);
+    if (isFar && isActive) {
+      const half = WALK_MS / HOPS / 2;
+      const move = { duration: WALK_MS, easing: Easing.inOut(Easing.quad) };
+      posX.set(withDelay(250, withTiming(x, move)));
+      posY.set(withDelay(250, withTiming(y, move)));
+      const jump = withSequence(withTiming(-26, { duration: half, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: half, easing: Easing.in(Easing.quad) }));
+      hop.set(withDelay(250, withSequence(withRepeat(jump, HOPS, false), idle())));
     } else {
-      posX.value = targetX;
-      posY.value = targetY;
+      posX.set(x);
+      posY.set(y);
+      hop.set(isActive ? idle() : 0);
     }
-  }, [targetX, targetY, containerWidth]);
+    return () => cancelAnimation(hop);
+  }, [x, y, isActive, posX, posY, hop]);
 
-  // Idle breathing animation when stationary & active
-  useEffect(() => {
-    if (!isActive || isMoving) {
-      cancelAnimation(hopY);
-      if (!isActive) hopY.value = 0;
-      return;
-    }
-    hopY.value = withRepeat(
-      withSequence(
-        withTiming(-4, { duration: 1200, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0, { duration: 1200, easing: Easing.inOut(Easing.sin) })
-      ),
-      -1,
-      true
-    );
-    return () => {
-      cancelAnimation(hopY);
-    };
-  }, [isActive, isMoving, hopY]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: posX.value - 28 }, // center offset
-      { translateY: posY.value - 48 + hopY.value },
-      { scale: scale.value },
-    ],
-  }));
+  const place = useAnimatedStyle(() => ({ transform: [{ translateX: posX.get() }, { translateY: posY.get() }] }));
+  const jump = useAnimatedStyle(() => ({ transform: [{ translateY: hop.get() }] }));
+  // Smaller while the pet is in the air
+  const shadow = useAnimatedStyle(() => ({ opacity: 0.35 + hop.get() / 90, transform: [{ scaleX: 1 + hop.get() / 60 }] }));
 
   return (
-    <Animated.View style={[styles.container, animatedStyle]} pointerEvents="box-none">
-      {/* Shadow underneath avatar */}
-      <View style={styles.shadow} />
-
-      {/* Avatar Avatar Container */}
-      <View style={styles.avatarBubble}>
-        <Text style={styles.avatarEmoji}>{avatarDef.emoji}</Text>
-      </View>
-
-      {/* Player name / You indicator */}
-      <View style={styles.nameTag}>
-        <Text style={styles.nameText} numberOfLines={1}>
-          {playerName}
-        </Text>
-      </View>
+    <Animated.View pointerEvents="none" style={[styles.place, place]}>
+      {!pet.kind && <Animated.View style={[styles.shadow, shadow]} />}
+      <Animated.View style={jump}>
+        {pet.kind ? (
+          <PetArt kind={pet.kind} stage={petStage(petLevel(pet.xp).level)} wearing={pet.wearing} size={SIZE} />
+        ) : (
+          <View style={styles.avatar}>
+            <Text style={styles.emoji}>{avatar.emoji}</Text>
+          </View>
+        )}
+      </Animated.View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    position: "absolute",
-    alignItems: "center",
-    justifyContent: "center",
-    width: 56,
-    height: 70,
-    zIndex: 99,
-  },
-  shadow: {
-    position: "absolute",
-    bottom: 2,
-    width: 32,
-    height: 8,
-    borderRadius: 16,
-    backgroundColor: "rgba(0,0,0,0.35)",
-  },
-  avatarBubble: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "#F59E0B",
-    borderColor: "#FEF08A",
-    borderWidth: 2.5,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 6,
-    elevation: 8,
-  },
-  avatarEmoji: {
-    fontSize: 26,
-  },
-  nameTag: {
-    marginTop: 2,
-    backgroundColor: "rgba(15, 23, 42, 0.9)",
-    borderColor: "#F59E0B",
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 6,
-  },
-  nameText: {
-    color: "#FEF08A",
-    fontSize: 9,
-    fontWeight: "800",
-    textAlign: "center",
-  },
+  place: { position: "absolute", left: -SIZE / 2, top: -SIZE, width: SIZE, height: SIZE, alignItems: "center", justifyContent: "flex-end", zIndex: 40 },
+  shadow: { position: "absolute", bottom: 0, width: 40, height: 9, borderRadius: 20, backgroundColor: "#000000" },
+  avatar: { width: 52, height: 52, borderRadius: 26, marginBottom: 6, backgroundColor: "#FFF3D6", borderWidth: 3, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  emoji: { fontSize: 29 },
 });

@@ -32,7 +32,7 @@ const KINGDOM_LOADING_IMAGE = require("@/assets/images/kingdom-loading.jpg");
 const MOTIVATIONAL_CHALLENGES = [
   {
     kicker: "⚔️ WARRIOR'S CREED",
-    quote: "Only the sharpest minds conquer the 5 Realms. Trust your instincts and calculate swift!",
+    quote: "Only the sharpest minds conquer every realm. Trust your instincts and calculate swift!",
     realm: "Number Forest",
   },
   {
@@ -52,7 +52,7 @@ const MOTIVATIONAL_CHALLENGES = [
   },
   {
     kicker: "🏰 LEGENDARY TRIAL",
-    quote: "100 Levels. 5 Mythic Realms. Will your name be etched in the Kingdom Hall of Champions?",
+    quote: "The path never ends, and every boss opens a new realm. How far will you go?",
     realm: "Geometry Castle",
   },
   {

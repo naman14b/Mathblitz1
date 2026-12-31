@@ -28,6 +28,9 @@ export type LevelType =
   | "speed_gate"
   | "daily_node";
 
+/** What the player does in the level. */
+export type LevelMode = "pop" | "match" | "catch" | "quiz" | "boss" | "gate";
+
 export type StarRating = 0 | 1 | 2 | 3;
 
 export interface StarThresholds {
@@ -59,8 +62,10 @@ export interface JourneyLevelDef {
   levelNumber: number; // 1 to 20 within world
   title: string;
   levelType: LevelType;
+  /** Set by getLevelDef. */
+  mode?: LevelMode;
   concepts: string[];
-  difficulty: 1 | 2 | 3 | 4 | 5;
+  difficulty: number; // 1 to 5, and up to 8 in the endless realms
   questionCount: number;
   timeLimitSeconds: number;
   starThresholds: StarThresholds;
