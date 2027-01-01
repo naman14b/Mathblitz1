@@ -6,7 +6,7 @@ import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { OutfitIcon, PetArt } from "@/src/components/PetArt";
 import { ScreenHeader, SoftButton } from "@/src/components/ui";
 import { addOutfit, choosePet, markPetSeen, useCollection, wearOutfit } from "@/src/game/collectionStore";
-import { GROWN_LEVEL, JUNIOR_LEVEL, MAX_PET_LEVEL, Outfit, OUTFITS, petLevel, PETS, petStage } from "@/src/game/pet";
+import { GROWN_LEVEL, JUNIOR_LEVEL, MAX_PET_LEVEL, Outfit, OUTFITS, petLevel, PETS, petStage, STARTER_OUTFIT } from "@/src/game/pet";
 import { playSound } from "@/src/game/sounds";
 import { makeStyles } from "@/src/theme";
 import { useBackHandler } from "@/src/utils/useBackHandler";
@@ -96,7 +96,7 @@ export function PetScreen({ tokens, onBack, onSpendTokens }: Props) {
 
         <Text style={styles.sectionTitle}>Outfits</Text>
         <View style={styles.shop}>
-          {OUTFITS.map((outfit) => {
+          {OUTFITS.filter(({ id }) => id !== STARTER_OUTFIT || pet.owned.includes(id)).map((outfit) => {
             const owned = pet.owned.includes(outfit.id);
             const on = pet.wearing[outfit.slot] === outfit.id;
             const missing = outfit.price - tokens;
@@ -161,7 +161,7 @@ const useStyles = makeStyles((colors) => ({
   fill: { height: "100%", borderRadius: 99, backgroundColor: colors.brandPrimary },
   sectionTitle: { color: colors.onSurface, fontSize: 16, fontWeight: "900" },
   shop: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  outfit: { flexGrow: 1, flexBasis: "30%", alignItems: "center", gap: 6, paddingVertical: 12, paddingHorizontal: 4, borderRadius: 18, backgroundColor: colors.surfaceSecondary, borderWidth: 2, borderColor: colors.border },
+  outfit: { flexGrow: 1, flexBasis: "30%", maxWidth: "32%", alignItems: "center", gap: 6, paddingVertical: 12, paddingHorizontal: 4, borderRadius: 18, backgroundColor: colors.surfaceSecondary, borderWidth: 2, borderColor: colors.border },
   outfitName: { color: colors.onSurface, fontSize: 12, fontWeight: "800" },
   pill: { borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: colors.surfaceTertiary },
   pillOn: { backgroundColor: colors.brandPrimary },

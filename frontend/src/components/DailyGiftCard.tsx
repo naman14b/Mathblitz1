@@ -2,11 +2,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useReducer, useState } from "react";
 import { AppState, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { DialogClose, PrimaryButton, SoftButton } from "@/src/components/ui";
-import { DAILY_GIFTS, isGiftReady, nextGiftIndex } from "@/src/game/dailyGift";
+import { DAILY_GIFTS, giftToDouble, isGiftReady, nextGiftIndex } from "@/src/game/dailyGift";
 import { DEFAULT_REMINDER_HOUR, formatHour } from "@/src/game/reminderPlan";
 import { playSound } from "@/src/game/sounds";
 import type { LocalProfile } from "@/src/game/types";
+import { REWARDED_ADS_AVAILABLE } from "@/src/services/ads";
 import { REMINDERS_AVAILABLE } from "@/src/services/reminders";
+import { useRewardAd } from "@/src/services/useRewardAd";
 import { makeStyles, useTheme } from "@/src/theme";
 import { localDateString } from "@/src/utils/dates";
 
@@ -14,15 +16,17 @@ type Props = {
   profile: LocalProfile;
   isActive: boolean;
   onOpenGift: () => void;
+  onDoubleGift: () => void;
   onSetReminder: (hour: number) => Promise<boolean>;
 };
 
 /** One row on Home. The week of gifts opens in a dialog, by itself once a day. */
-export function DailyGiftCard({ profile, isActive, onOpenGift, onSetReminder }: Props) {
+export function DailyGiftCard({ profile, isActive, onOpenGift, onDoubleGift, onSetReminder }: Props) {
   const { isNight } = useTheme();
   const styles = useStyles();
   const [openedByPlayer, setOpenedByPlayer] = useState(false);
   const [closedOn, setClosedOn] = useState<string | null>(null);
+  const ad = useRewardAd();
   const [, checkDate] = useReducer((count: number) => count + 1, 0);
   const today = localDateString();
 
@@ -48,6 +52,7 @@ export function DailyGiftCard({ profile, isActive, onOpenGift, onSetReminder }: 
   // Once day 7 is opened, keep showing the full week until tomorrow
   const openedThisWeek = !ready && next === 0 ? DAILY_GIFTS.length : next;
   const summary = ready ? `Day ${next + 1} · +${DAILY_GIFTS[next]} tokens` : `Opened today · next +${DAILY_GIFTS[next]} tokens`;
+  const doubleTokens = REWARDED_ADS_AVAILABLE ? giftToDouble(profile, today) : 0;
   const canOfferReminder = REMINDERS_AVAILABLE && !ready && profile.settings.reminderHour == null;
 
   const openGift = () => {
@@ -55,6 +60,12 @@ export function DailyGiftCard({ profile, isActive, onOpenGift, onSetReminder }: 
     setOpenedByPlayer(true); // Stay open to show the opened gift
     onOpenGift();
   };
+
+  const doubleGift = () =>
+    ad.watch(() => {
+      playSound("levelup");
+      onDoubleGift();
+    });
 
   return (
     <>
@@ -100,6 +111,11 @@ export function DailyGiftCard({ profile, isActive, onOpenGift, onSetReminder }: 
               <PrimaryButton testID="gift-open" onPress={openGift} disabled={!ready}>
                 {ready ? `Open today's gift · +${DAILY_GIFTS[next]} tokens` : "Next gift tomorrow"}
               </PrimaryButton>
+              {doubleTokens > 0 && (
+                <SoftButton testID="gift-double" icon="play-circle-outline" onPress={() => void doubleGift()}>
+                  {ad.isLoading ? "Loading ad..." : `Watch an ad to double it · +${doubleTokens}`}
+                </SoftButton>
+              )}
               {canOfferReminder && (
                 <SoftButton testID="gift-reminder" icon="notifications-outline" onPress={() => void onSetReminder(DEFAULT_REMINDER_HOUR)}>
                   {`Remind me every day at ${formatHour(DEFAULT_REMINDER_HOUR)}`}

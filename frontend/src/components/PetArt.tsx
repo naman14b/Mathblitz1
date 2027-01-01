@@ -106,6 +106,18 @@ function OutfitArt({ id }: { id: OutfitId }) {
           <Circle cx={120} cy={44} r={4} fill="#10B981" />
         </G>
       );
+    case "headphones":
+      return (
+        <G>
+          <Path d="M43 92 Q40 30 100 30 Q160 30 157 92" fill="none" stroke="#7C3AED" strokeWidth={11} strokeLinecap="round" />
+          <Path d="M52 62 Q64 38 100 37" fill="none" stroke="#C4B5FD" strokeWidth={3.5} strokeLinecap="round" />
+          <Rect x={30} y={74} width={24} height={42} rx={12} fill="#EC4899" />
+          <Rect x={146} y={74} width={24} height={42} rx={12} fill="#EC4899" />
+          <Path d="M42 85 l3 6.5 7 1 -5 5 1 7 -6 -3.4 -6 3.4 1 -7 -5 -5 7 -1 Z" fill={GOLD} />
+          <Path d="M158 85 l3 6.5 7 1 -5 5 1 7 -6 -3.4 -6 3.4 1 -7 -5 -5 7 -1 Z" fill={GOLD} />
+          <Path d="M100 15 l4.6 9.6 10.4 1.4 -7.6 7.4 1.9 10.4 -9.3 -5 -9.3 5 1.9 -10.4 -7.6 -7.4 10.4 -1.4 Z" fill={GOLD} stroke={GOLD_DARK} strokeWidth={2} strokeLinejoin="round" />
+        </G>
+      );
     case "glasses":
       return (
         <G stroke="#7C2D12" strokeWidth={5} fill="#FFFFFF" fillOpacity={0.25}>
@@ -213,7 +225,8 @@ export const PetArt = memo(function PetArt({
 
 /** One outfit by itself, for the shop. */
 export function OutfitIcon({ id, slot, size }: { id: OutfitId; slot: "head" | "face" | "neck"; size: number }) {
-  const viewBox = slot === "head" ? "42 -10 132 84" : slot === "face" ? "44 56 112 68" : "48 122 104 68";
+  // Headphones reach down to the cheeks
+  const viewBox = id === "headphones" ? "16 8 168 114" : slot === "head" ? "42 -10 132 84" : slot === "face" ? "44 56 112 68" : "48 122 104 68";
   return (
     <Svg width={size * 1.5} height={size} viewBox={viewBox}>
       <OutfitArt id={id} />

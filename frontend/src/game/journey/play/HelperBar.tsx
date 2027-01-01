@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
+import { REWARDED_ADS_AVAILABLE } from "@/src/services/ads";
+import { useRewardAd } from "@/src/services/useRewardAd";
 import { CARD_EDGE, INK, PLAY, PURPLE } from "../components/kingdomStyle";
 import { HELPER_IDS, HelperId, HELPERS } from "../kingdomRules";
 import { addHelpers, useKingdom } from "../kingdomStore";
@@ -15,10 +17,12 @@ type HelperBarProps = {
   onSpend: (tokens: number) => void;
 };
 
-/** Freeze, Hint and Heart. With none left, a tap offers one for tokens and asks first. */
+/** Freeze, Hint and Heart. With none left, a tap offers one for tokens, or for an ad once a level. */
 export function HelperBar({ tokens, useless, isAsking, onAsking, onUse, onSpend }: HelperBarProps) {
   const { helpers } = useKingdom();
   const [buying, setBuying] = useState<HelperId>("hint");
+  const [hadFreeOne, setHadFreeOne] = useState(false);
+  const ad = useRewardAd();
   const offer = HELPERS[buying];
   const missing = offer.price - tokens;
 
@@ -31,6 +35,17 @@ export function HelperBar({ tokens, useless, isAsking, onAsking, onUse, onSpend 
       setBuying(id);
       onAsking(true);
     }
+  };
+
+  // The question stays open during the ad, which keeps the level paused
+  const getFreeOne = () =>
+    ad.watch(() => {
+      setHadFreeOne(true);
+      onAsking(false);
+      onUse(buying);
+    });
+  const close = () => {
+    if (!ad.isLoading) onAsking(false);
   };
 
   return (
@@ -66,13 +81,15 @@ export function HelperBar({ tokens, useless, isAsking, onAsking, onUse, onSpend 
         }
         confirmLabel={missing > 0 ? "Keep playing" : `Use ${offer.price} tokens`}
         cancelLabel="No, thanks"
+        extra={REWARDED_ADS_AVAILABLE && !hadFreeOne ? { label: ad.isLoading ? "Loading ad..." : "Watch an ad, get it free", onPress: () => void getFreeOne() } : undefined}
         onConfirm={() => {
+          if (ad.isLoading) return;
           onAsking(false);
           if (missing > 0) return;
           onSpend(offer.price);
           onUse(buying);
         }}
-        onCancel={() => onAsking(false)}
+        onCancel={close}
       />
     </View>
   );

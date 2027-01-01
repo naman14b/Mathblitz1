@@ -28,9 +28,13 @@ type SettingsProps = {
   onAge: () => void;
   onReset: () => void;
   onChangeAvatar: (avatar: AvatarId) => Promise<void>;
+  /** Missing when nothing can be bought, such as on the website. */
+  onShop?: () => void;
+  /** Missing until the parent report has been bought. */
+  onReport?: () => void;
 };
 
-export function Settings({ profile, onSave, onSetReminder, onBack, onAge, onReset, onChangeAvatar }: SettingsProps) {
+export function Settings({ profile, onSave, onSetReminder, onBack, onAge, onReset, onChangeAvatar, onShop, onReport }: SettingsProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -57,6 +61,17 @@ export function Settings({ profile, onSave, onSetReminder, onBack, onAge, onRese
         <View style={styles.header}>
           <ScreenTitle eyebrow="Make it yours" title="Your preferences" subtitle="Small changes, a smoother blitz." />
         </View>
+
+        {(onShop || onReport) && (
+          <>
+            <Text style={styles.section}>FOR PARENTS</Text>
+            <View style={[styles.card, styles.shopCard]}>
+              {onReport && <LinkRow testID="settings-report" icon="stats-chart-outline" title="Parent report" subtitle="The last 7 days of practice" onPress={onReport} />}
+              {onShop && onReport && <View style={styles.divider} />}
+              {onShop && <LinkRow testID="settings-shop" icon="bag-handle-outline" title="Shop" subtitle="Play without ads, tokens and more" onPress={onShop} />}
+            </View>
+          </>
+        )}
 
         <Text style={styles.section}>GAMEPLAY</Text>
         <View style={styles.card}>
@@ -379,7 +394,7 @@ export function Settings({ profile, onSave, onSetReminder, onBack, onAge, onRese
               <Text style={styles.policyHeading}>4. Third-Party Services</Text>
               <Text style={styles.policyBullet}>• <Text style={styles.policyBold}>Google AdMob:</Text> Serves family-safe ads compliant with Google Play Families Policy.</Text>
               <Text style={styles.policyBullet}>• <Text style={styles.policyBold}>OpenRouter / AI Models:</Text> Used to generate educational AI coaching responses.</Text>
-              <Text style={styles.policyBullet}>• <Text style={styles.policyBold}>Google Play:</Text> Prepared for secure Google Play purchases when enabled.</Text>
+              <Text style={styles.policyBullet}>• <Text style={styles.policyBold}>Google Play:</Text> Handles payments for anything bought in the shop. We receive a purchase number to check it, and never your payment details.</Text>
 
               <Text style={styles.policyHeading}>5. Children&apos;s Privacy</Text>
               <Text style={styles.policyParagraph}>
@@ -472,6 +487,21 @@ function AvatarPickerItem({ avatar, selected, onPress }: { avatar: (typeof AVATA
   );
 }
 
+function LinkRow({ testID, icon, title, subtitle, onPress }: { testID: string; icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={styles.settingRow}>
+      <Ionicons name={icon} size={21} color={colors.brandPrimary} />
+      <View style={styles.settingCopy}>
+        <Text style={styles.optionTitle}>{title}</Text>
+        <Text style={styles.optionSub}>{subtitle}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+    </Pressable>
+  );
+}
+
 function SettingRow({ icon, title, subtitle, value, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; value: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -497,6 +527,7 @@ const useStyles = makeStyles((colors) => ({
   header: { marginTop: 34, marginBottom: 28 },
   section: { color: colors.muted, fontSize: 11, fontWeight: "900", letterSpacing: 1.4, marginBottom: 10, marginTop: 5 },
   card: { backgroundColor: colors.surfaceSecondary, borderRadius: 20, paddingHorizontal: 16 },
+  shopCard: { marginBottom: 20 },
   reminderTime: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 18, paddingBottom: 14 },
   reminderHour: { minWidth: 72, textAlign: "center", color: colors.onSurface, fontSize: 18, fontWeight: "900" },
   settingRow: { minHeight: 74, flexDirection: "row", alignItems: "center", gap: 13 },

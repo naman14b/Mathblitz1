@@ -10,6 +10,8 @@ type ConfirmDialogProps = {
   cancelLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** One more choice, between the other two. */
+  extra?: { label: string; onPress: () => void };
   /** Back button or a tap outside the card. Defaults to onCancel. */
   onDismiss?: () => void;
 };
@@ -23,6 +25,7 @@ export function ConfirmDialog({
   cancelLabel,
   onConfirm,
   onCancel,
+  extra,
   onDismiss = onCancel,
 }: ConfirmDialogProps) {
   const styles = useStyles();
@@ -34,6 +37,7 @@ export function ConfirmDialog({
           <Text style={styles.message}>{message}</Text>
           <View style={styles.actions}>
             <PrimaryButton testID="confirm-dialog-confirm" onPress={onConfirm}>{confirmLabel}</PrimaryButton>
+            {extra && <SoftButton testID="confirm-dialog-extra" icon="play-circle-outline" onPress={extra.onPress}>{extra.label}</SoftButton>}
             <SoftButton testID="confirm-dialog-cancel" onPress={onCancel}>{cancelLabel}</SoftButton>
           </View>
         </Pressable>

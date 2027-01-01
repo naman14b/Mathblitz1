@@ -61,8 +61,6 @@ export function ChallengeGame({
   const startedAt = useRef(0);
   const answeredAt = useRef<number | null>(null); // Stays null when the time runs out
   const attempts = useRef<QuestionAttempt[]>([]);
-  // Rapid-fire and friend games move on by themselves
-  const autoAdvance = rapidFire || !!fixedQuestions;
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pop = useRef(new Animated.Value(1)).current;
 
@@ -161,13 +159,13 @@ export function ChallengeGame({
     startTimerFor(questions[next].time_limit_seconds);
   }, [index, questions, tier, xpMultiplier, rapidFireBonus, onFinish, startTimerFor, profile, rapidFire]);
 
-  // Friend games move on sooner after a right answer. A wrong one leaves time to read the answer.
+  // The next question comes by itself, sooner after a right answer. A wrong one leaves time to read the answer.
   const pause = !rapidFire && feedback === "correct" ? 600 : 1200;
   useEffect(() => {
-    if (!autoAdvance || !feedback) return;
+    if (!feedback) return;
     const timer = setTimeout(advance, pause);
     return () => clearTimeout(timer);
-  }, [autoAdvance, feedback, advance, pause]);
+  }, [feedback, advance, pause]);
 
   const answer = (option: string) => {
     if (feedback || !current) return;
@@ -347,17 +345,7 @@ export function ChallengeGame({
             );
           })}
         </View>
-        {feedback && !autoAdvance ? (
-          <View style={styles.feedbackBar}>
-            <Text style={styles.feedbackText}>
-              {feedback === "correct" ? "Correct!" : `Answer: ${current.correct_answer}`}
-            </Text>
-            <PrimaryButton testID="challenge-next" onPress={advance} icon="arrow-forward">
-              {index + 1 === questions.length ? "See results" : "Next question"}
-            </PrimaryButton>
-          </View>
-        ) : null}
-        {feedback && autoAdvance ? (
+        {feedback ? (
           <View style={styles.feedbackBar}>
             <Text style={styles.feedbackText}>
               {feedback === "correct" ? "✓ Correct!" : `✗ Answer: ${current.correct_answer}`}

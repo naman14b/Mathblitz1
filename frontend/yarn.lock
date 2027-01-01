@@ -3368,6 +3368,11 @@ expo-haptics@57.0.2:
   resolved "https://registry.npmjs.org/expo-haptics/-/expo-haptics-57.0.2.tgz"
   integrity sha512-vPths6zTxxaGaemC7D1GKbw1iOnOAAL5oAcCFVSgVNWnuLCBefL1LkhRBaJsepiMXRh2y3vwPiXkPaf6d16blA==
 
+expo-iap@6.7.4:
+  version "6.7.4"
+  resolved "https://registry.npmjs.org/expo-iap/-/expo-iap-6.7.4.tgz"
+  integrity sha512-O81DeAEgJQxUaFvd1ff5l17zqwQYf/63DBE2dWhMzBznwWl+ddqgbuHjZ121bAN+wO/nKcifr4eQI4Uxc81cYg==
+
 expo-image-loader@~57.0.1:
   version "57.0.1"
   resolved "https://registry.npmjs.org/expo-image-loader/-/expo-image-loader-57.0.1.tgz"

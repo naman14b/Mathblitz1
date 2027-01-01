@@ -18,11 +18,20 @@ This guide details the complete process for publishing FunGanit to the Google Pl
 ## Compliance & Policy Status
 
 ### Billing Status
-> **Direct UPI/QR purchases removed from Google Play build. Google Play Billing architecture prepared for future activation.**  
-> * All UPI QR codes, bank payment instructions, and manual 12-digit UTR verification have been removed.  
-> * A clean, server-authoritative Google Play Billing architecture is prepared via `frontend/src/services/purchaseService.ts` and backend `POST /api/billing/google-play/verify`.  
-> * No fake purchase buttons or non-functional payment dialogs are presented to users.  
-> * In-game earned tokens, achievements, and unlocked themes remain 100% functional.
+> **Google Play purchases are built in, and stay hidden until these steps are done.**
+> 1. In Play Console, set up a payments profile.
+> 2. Upload a build that contains the shop to Internal testing. Play Console needs it before it lets you create products.
+> 3. Create and activate one-time products (type Buy, no multi-quantity) with exactly these IDs. The app shows only the ones that are active, at the price set in Play Console.
+>    - `ad_free_2_months` (₹99) and `ad_free_1_year` (₹399)
+>    - `tokens_200` (₹50) and `tokens_500` (₹99)
+>    - `starter_pack` (₹29): 100 tokens and a pet outfit, once per player
+>    - `parent_report` (₹99): unlocks the weekly parent report for good
+> 4. Copy the app's licence key from Play Console (Monetise with Play > Monetisation setup > Licensing) into the Vercel project as the environment variable `GOOGLE_PLAY_LICENSE_KEY`, then redeploy.
+> 5. Add your testers' Gmail addresses under Settings > Licence testing, so their test purchases are free.
+> 6. Update the Data safety form as described in `GOOGLE_PLAY_DATA_SAFETY_REPORT.md`.
+>
+> The app sells only when `GET /api/billing/google-play/status` answers `{"ready": true}`. The server checks Google's signature on each purchase at `POST /api/billing/google-play/verify`.
+> The ad-free products must not be consumed by anything but the app: they stay owned until their time ends, which is how they come back after a reinstall. `starter_pack` and `parent_report` are never consumed.
 
 ### AdMob Status
 > **AdMob not newly activated as part of this release unless already configured.**  

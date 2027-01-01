@@ -1,3 +1,4 @@
+import { clearPracticeLog, logAnswers } from "./practiceLog";
 import { storage } from "@/src/utils/storage";
 import { clearPlayerId, loadPlayerId } from "./playerId";
 import { AvatarId, AVATARS, DEFAULT_PROFILE, LocalProfile } from "./types";
@@ -53,6 +54,7 @@ export function migrateProfile(raw: unknown): LocalProfile {
     dailyGift: {
       opened: Math.max(0, Number(saved.dailyGift?.opened) || 0),
       lastDate: typeof saved.dailyGift?.lastDate === "string" ? saved.dailyGift.lastDate : null,
+      doubledDate: typeof saved.dailyGift?.doubledDate === "string" ? saved.dailyGift.doubledDate : null,
     },
     // Achievements
     earnedAchievements: saved.earnedAchievements && typeof saved.earnedAchievements === "object" ? { ...saved.earnedAchievements } as any : {},
@@ -88,6 +90,7 @@ export async function saveProfile(profile: LocalProfile): Promise<void> {
 
 export async function resetProfile(): Promise<void> {
   await storage.removeItem(PRIMARY_PROFILE_KEY);
+  await clearPracticeLog();
   await storage.removeItem(LEGACY_PROFILE_KEY);
   // The next player on this device starts with their own id and an empty Coach history
   await Promise.all([ATTEMPTS_KEY, PENDING_SYNC_KEY, COACH_INSIGHT_KEY].map((key) => storage.removeItem(key)));
@@ -142,6 +145,7 @@ export function saveAttempts(newAttempts: any[]): Promise<void> {
     attempt.attempt_id = attempt.attempt_id || createAttemptId();
   }
   const added = [...newAttempts];
+  logAnswers(added);
 
   return updateQueue(async () => {
     const existing = (await storage.getItem<any[]>(ATTEMPTS_KEY, [])) || [];

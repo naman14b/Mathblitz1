@@ -1,6 +1,7 @@
 import React, { Component, ErrorInfo, useEffect, useState, useSyncExternalStore } from "react";
 import { View, StyleSheet, Platform, StyleProp, ViewStyle, UIManager, NativeModules } from "react-native";
 import { getActiveAdUnits, isTestMode } from "@/src/config/adMob";
+import { useAdFreeUntil } from "@/src/services/adFree";
 import { canShowAds, subscribeToAdsReady } from "@/src/services/adMobService";
 
 // How long to wait on screen before asking again after an ad failed to load
@@ -66,6 +67,7 @@ function isBannerNativeComponentAvailable(): boolean {
 
 export const AdMobBanner = React.memo(function AdMobBanner({ style, isActive = true }: AdMobBannerProps) {
   const [hasError, setHasError] = useState(false);
+  const isAdFree = useAdFreeUntil() !== null;
   const adsReady = useSyncExternalStore(subscribeToAdsReady, canShowAds, canShowAds);
 
   useEffect(() => {
@@ -74,8 +76,8 @@ export const AdMobBanner = React.memo(function AdMobBanner({ style, isActive = t
     return () => clearTimeout(timer);
   }, [hasError, isActive]);
 
-  // Return nothing on Web, before the consent answer, on error, or if native banner module is not available
-  if (Platform.OS === "web" || !adsReady || hasError || !isBannerNativeComponentAvailable()) {
+  // Return nothing on Web, in paid ad-free time, before the consent answer, on error, or if native banner module is not available
+  if (Platform.OS === "web" || isAdFree || !adsReady || hasError || !isBannerNativeComponentAvailable()) {
     return null;
   }
 

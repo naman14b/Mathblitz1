@@ -35,11 +35,15 @@ import { getLevelDef } from "@/src/game/journey/worlds";
 import { loadJourneyState, resetJourneyState, submitSpeedGateResult, syncPendingJourneySubmissions } from "@/src/game/journey/storage";
 import { AchievementContext } from "@/src/game/achievements";
 import { getPuzzleStars, markPlayedToday, withNewBadges } from "@/src/game/progress";
-import { openDailyGift } from "@/src/game/dailyGift";
+import { doubleDailyGift, openDailyGift } from "@/src/game/dailyGift";
 import { requestReminderPermission, syncReminders } from "@/src/services/reminders";
 import { MathBossScreen } from "@/src/screens/MathBoss";
 import { FriendChallenge } from "@/src/screens/FriendChallenge";
 import { PetScreen } from "@/src/screens/PetScreen";
+import { ParentReport } from "@/src/screens/ParentReport";
+import { REPORT_ID } from "@/src/game/shopRules";
+import { Shop } from "@/src/screens/Shop";
+import { useShop, useShopConnection } from "@/src/services/shopStore";
 import { StickerAlbum } from "@/src/screens/StickerAlbum";
 import { clearCollection, loadCollection, recordPlay, winWeekend } from "@/src/game/collectionStore";
 import { AICoachScreen } from "@/src/screens/AICoachScreen";
@@ -54,7 +58,7 @@ import { preloadSounds, setSoundEnabled } from "@/src/game/sounds";
 import { setVibrationEnabled } from "@/src/utils/haptics";
 import { HubTab } from "@/src/components/HubTab";
 import { clearQuests, recordQuestEvent } from "@/src/game/questStore";
-import { applyStreakFreeze, clearStreakFreeze, loadStreakFreeze } from "@/src/game/streakFreezeStore";
+import { applyStreakFreeze, applyStreakRescue, clearStreakFreeze, loadStreakFreeze } from "@/src/game/streakFreezeStore";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { localDateString } from "@/src/utils/dates";
 import { showAlert } from "@/src/utils/alert";
@@ -83,6 +87,8 @@ type Screen =
   | "friend-challenge"
   | "pet"
   | "stickers"
+  | "shop"
+  | "parent-report"
   | "ai-coach"
   | "journey-map"
   | "journey-play";
@@ -199,6 +205,8 @@ const BACK_TARGETS: Partial<Record<Screen, Screen>> = {
   achievements: "home",
   pet: "home",
   stickers: "home",
+  shop: "home",
+  "parent-report": "home",
 };
 
 const GAME_SCREENS = new Set<Screen>([
@@ -635,6 +643,20 @@ export default function Index() {
     });
   };
 
+  // The shop waits for this to be saved before it tells Google that the player got the tokens
+  const grantPaidTokens = useCallback(
+    (amount: number) =>
+      new Promise<void>((resolve, reject) => {
+        setProfile((current) => {
+          const next = withNewBadges({ ...current, tokens: current.tokens + amount });
+          saveProfile(next).then(() => resolve(), reject);
+          return next;
+        });
+      }),
+    [],
+  );
+  useShopConnection(profile.hasOnboarded, grantPaidTokens);
+
   const openLeaderboards = () => setScreen("leaderboards");
   const updateSettings = async (settings: AppSettings) => { const next = { ...profile, settings }; setProfile(next); await saveProfile(next); };
   const reset = async () => { await Promise.all([resetProfile(), resetJourneyState(), syncReminders(null, false), clearQuests(), clearStreakFreeze(), clearCollection(), clearKingdom()]); setProfile(DEFAULT_PROFILE); setResult(null); setScreen("name"); };
@@ -719,6 +741,24 @@ export default function Index() {
       void saveProfile(next);
       return next;
     });
+  };
+
+  const doubleGift = () => {
+    setProfile((current) => {
+      const doubled = doubleDailyGift(current);
+      if (doubled === current) return current;
+      const next = withNewBadges(doubled);
+      void saveProfile(next);
+      return next;
+    });
+  };
+
+  const rescueStreak = () => {
+    const rescued = applyStreakRescue(profile);
+    if (rescued === profile) return;
+    const next = withNewBadges(rescued);
+    setProfile(next);
+    void saveProfile(next);
   };
 
   // ── Daily reminder ────────────────────────────────────────────────────────
@@ -827,6 +867,8 @@ export default function Index() {
         activateTheme={activateTheme}
         unlockTheme={unlockTheme}
         openGift={openGift}
+        doubleGift={doubleGift}
+        rescueStreak={rescueStreak}
         setReminder={setReminder}
         saveName={saveName}
         changeAvatar={changeAvatar}
@@ -889,6 +931,8 @@ type AppShellProps = {
   activateTheme: (id: ThemeId) => Promise<void>;
   unlockTheme: (id: ThemeId) => Promise<void>;
   openGift: () => void;
+  doubleGift: () => void;
+  rescueStreak: () => void;
   setReminder: (hour: number | null) => Promise<boolean>;
   saveName: (name: string, avatar: AvatarId) => Promise<void>;
   changeAvatar: (avatar: AvatarId) => Promise<void>;
@@ -914,11 +958,13 @@ function AppShell({
   startGame, finishGame, finishChallenge, finishDailyChallenge, openDailyChallenge, openLeaderboards,
   isDailyRewardClaimed, grantBonusTokens,
   updateSettings, reset, openChallenge,
-  equipAchievementBadge, equipPremiumBadge, toggleEquipBadge, purchasePremiumBadge, activateTheme, unlockTheme, openGift, setReminder,
+  equipAchievementBadge, equipPremiumBadge, toggleEquipBadge, purchasePremiumBadge, activateTheme, unlockTheme, openGift, doubleGift, rescueStreak, setReminder,
   processWinAndNavigate, saveAndNavigate, onMathBossComplete, onMathBossLeave,
   weekend, openWeekendBoss, finishWeekendBoss, finishFriendChallenge, spendTokens, changeAvatar, setChallengeRapidFire,
 }: AppShellProps) {
   const { isNight } = useTheme();
+  const shop = useShop();
+  const canShop = Object.keys(shop.prices).length > 0;
   // While a friend game is played or a code is typed
   const [friendFullScreen, setFriendFullScreen] = useState(false);
   const showNavBar =
@@ -995,6 +1041,9 @@ function AppShell({
             onLeaderboards={openLeaderboards}
             onAchievements={() => setScreen("achievements")}
             onThemeStore={() => setScreen("theme-store")}
+            onShop={canShop ? () => setScreen("shop") : undefined}
+            onDoubleGift={doubleGift}
+            onRescueStreak={rescueStreak}
             onHowToPlay={() => setScreen("howto")}
             onGrantTokens={grantBonusTokens}
             onWeekendBoss={openWeekendBoss}
@@ -1385,6 +1434,14 @@ function AppShell({
       return <StickerAlbum onBack={() => setScreen("home")} onGrantTokens={grantBonusTokens} />;
     }
 
+    if (screen === "shop") {
+      return <Shop tokens={profile.tokens} onBack={() => setScreen("home")} onOpenReport={() => setScreen("parent-report")} />;
+    }
+
+    if (screen === "parent-report") {
+      return <ParentReport name={profile.playerName || "Your child"} onBack={() => setScreen("home")} />;
+    }
+
     if (screen === "results" && result) {
       return (
         <Results
@@ -1412,6 +1469,8 @@ function AppShell({
           onAge={() => setScreen("age")}
           onReset={reset}
           onChangeAvatar={changeAvatar}
+          onShop={canShop ? () => setScreen("shop") : undefined}
+          onReport={shop.owned.includes(REPORT_ID) ? () => setScreen("parent-report") : undefined}
         />
       );
     }
