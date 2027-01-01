@@ -2,7 +2,7 @@
 // Checks the daily quest and streak freeze rules: npx tsx scripts/check-quests-and-streaks.ts
 import assert from "node:assert/strict";
 import { applyQuestEvent, createQuestDay, isChestReady, questsDone, questsOf } from "../src/game/quests";
-import { coverMissedDay, mondayOf } from "../src/game/streakFreeze";
+import { coverMissedDay, lostStreakOf, mondayOf, noteLostStreak, rescueStreak } from "../src/game/streakFreeze";
 import { DEFAULT_PROFILE, LocalProfile } from "../src/game/types";
 
 // --- Quests ---
@@ -58,5 +58,23 @@ assert.equal(coverMissedDay(player(6, "2027-01-09"), covered!.freeze, monday), n
 assert.ok(coverMissedDay(player(6, "2027-01-11"), covered!.freeze, new Date(2027, 0, 13)));
 // Year boundary
 assert.equal(coverMissedDay(player(3, "2026-12-31"), unused, new Date(2027, 0, 2))?.profile.lastPlayedDate, "2027-01-01");
+
+// --- Bringing a lost streak back with an ad ---
+const used = covered!.freeze;
+const lost = noteLostStreak(player(6, "2027-01-05"), used, thursday);
+assert.equal(lostStreakOf(lost, thursday), 6, "one day missed, and the freeze is used");
+assert.equal(noteLostStreak(player(1, "2027-01-07"), lost, thursday), lost, "still there after playing");
+assert.equal(lostStreakOf(lost, new Date(2027, 0, 8)), null, "only on the day they return");
+assert.equal(lostStreakOf(noteLostStreak(player(6, "2027-01-04"), unused, thursday), thursday), 6, "two days missed");
+for (const [streak, last] of [[6, "2027-01-03"], [6, "2027-01-06"], [6, "2027-01-07"], [1, "2027-01-05"], [0, null]] as const) {
+  assert.equal(noteLostStreak(player(streak, last), used, thursday), used, `nothing to offer for ${streak} days, last played ${last}`);
+}
+const rescued = rescueStreak(player(6, "2027-01-05"), lost, thursday)!;
+assert.equal(rescued.profile.streak, 6);
+assert.equal(rescued.profile.lastPlayedDate, "2027-01-06", "today still counts once they play");
+assert.equal(rescueStreak(rescued.profile, rescued.freeze, thursday), null, "once");
+assert.equal(rescueStreak(player(1, "2027-01-07"), lost, thursday)!.profile.streak, 7, "played first, then watched the ad");
+assert.equal(noteLostStreak(player(7, "2027-01-08"), rescued.freeze, new Date(2027, 0, 10)), rescued.freeze, "once a week");
+assert.ok(lostStreakOf(noteLostStreak(player(7, "2027-01-11"), rescued.freeze, new Date(2027, 0, 14)), new Date(2027, 0, 14)), "again next week");
 
 console.log("Quest and streak freeze checks passed");

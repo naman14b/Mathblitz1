@@ -53,6 +53,7 @@ export function migrateProfile(raw: unknown): LocalProfile {
     dailyGift: {
       opened: Math.max(0, Number(saved.dailyGift?.opened) || 0),
       lastDate: typeof saved.dailyGift?.lastDate === "string" ? saved.dailyGift.lastDate : null,
+      doubledDate: typeof saved.dailyGift?.doubledDate === "string" ? saved.dailyGift.doubledDate : null,
     },
     // Achievements
     earnedAchievements: saved.earnedAchievements && typeof saved.earnedAchievements === "object" ? { ...saved.earnedAchievements } as any : {},

@@ -1,3 +1,4 @@
+import { isAdFree } from "./adFree";
 import { Platform } from "react-native";
 import {
   ADMOB_CONFIG,
@@ -191,7 +192,7 @@ export async function initAdMob(initialAgeGroup?: string | null): Promise<boolea
 export function preloadMidtermInterstitial() {
   dropExpiredAds();
   // initAdMob() preloads the first ad itself, once it has the consent answer
-  if (!isInitialized || !adsAllowed || isPreloadingInterstitial || preloadedInterstitial) {
+  if (isAdFree() || !isInitialized || !adsAllowed || isPreloadingInterstitial || preloadedInterstitial) {
     return;
   }
   const ads = getNativeAdMob();
@@ -240,7 +241,7 @@ export function preloadMidtermInterstitial() {
  */
 export function showMidtermInterstitial(): Promise<boolean> {
   return new Promise((resolve) => {
-    if (!adInterval.isDue()) {
+    if (isAdFree() || !adInterval.isDue()) {
       resolve(false);
       return;
     }

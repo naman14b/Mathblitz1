@@ -18,6 +18,7 @@ import { makeStyles, useTheme } from "@/src/theme";
 import { getCurrentStreak, getStreakMilestone } from "@/src/game/progress";
 import { AdBanner } from "@/src/components/AdBanner";
 import { DailyGiftCard } from "@/src/components/DailyGiftCard";
+import { StreakRescueCard } from "@/src/components/StreakRescueCard";
 import { DailyQuestsCard } from "@/src/components/DailyQuestsCard";
 import { PetAndStickersRow, WeekendBossCard } from "@/src/components/HomeExtras";
 import { weekendBadgeById } from "@/src/game/weekendEvent";
@@ -43,6 +44,10 @@ type HomeProps = {
   onLeaderboards: () => void;
   onAchievements: () => void;
   onThemeStore: () => void;
+  /** Missing when nothing can be bought, such as on the website. */
+  onShop?: () => void;
+  onDoubleGift: () => void;
+  onRescueStreak: () => void;
   onHowToPlay: () => void;
   onGrantTokens: (amount: number) => void;
   onWeekendBoss: (weekend: string) => void;
@@ -206,6 +211,9 @@ export function Home({
   onDailyChallenge,
   onLeaderboards,
   onThemeStore,
+  onShop,
+  onDoubleGift,
+  onRescueStreak,
   onHowToPlay,
   onAICoach,
   onSudoku,
@@ -408,7 +416,9 @@ export function Home({
           />
         ) : null}
 
-        <DailyGiftCard profile={profile} isActive={isActive} onOpenGift={onOpenGift} onSetReminder={onSetReminder} />
+        <DailyGiftCard profile={profile} isActive={isActive} onOpenGift={onOpenGift} onDoubleGift={onDoubleGift} onSetReminder={onSetReminder} />
+
+        <StreakRescueCard onRescue={onRescueStreak} />
 
         {/* Streak System Card with 3-Day & 7-Day Interactive Challenges */}
         <View style={[styles.streakCard, isNight ? styles.streakCardNight : styles.streakCardDay]}>
@@ -551,8 +561,25 @@ export function Home({
             </Animated.View>
             <View style={styles.tokenCopy}>
               <Text style={styles.tokenValue}>{profile.tokens}</Text>
-              <Text style={styles.tokenLabel}>tokens earned</Text>
+              <Text style={styles.tokenLabel}>{onShop ? "tokens" : "tokens earned"}</Text>
             </View>
+            {onShop && (
+              <Pressable
+                testID="home-shop"
+                accessibilityRole="button"
+                accessibilityLabel="Shop"
+                onPress={onShop}
+                hitSlop={6}
+                style={({ pressed }) => [
+                  styles.howToChip,
+                  isNight ? styles.howToChipNight : styles.howToChipDay,
+                  { opacity: pressed ? 0.75 : 1 },
+                ]}
+              >
+                <Ionicons name="bag-handle" size={15} color={isNight ? "#A5B4FC" : "#D97706"} />
+                <Text style={[styles.howToChipText, isNight ? styles.howToChipTextNight : styles.howToChipTextDay]}>Shop</Text>
+              </Pressable>
+            )}
             <Pressable
               testID="home-how-to-play"
               onPress={onHowToPlay}

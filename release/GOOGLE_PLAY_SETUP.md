@@ -18,11 +18,16 @@ This guide details the complete process for publishing FunGanit to the Google Pl
 ## Compliance & Policy Status
 
 ### Billing Status
-> **Direct UPI/QR purchases removed from Google Play build. Google Play Billing architecture prepared for future activation.**  
-> * All UPI QR codes, bank payment instructions, and manual 12-digit UTR verification have been removed.  
-> * A clean, server-authoritative Google Play Billing architecture is prepared via `frontend/src/services/purchaseService.ts` and backend `POST /api/billing/google-play/verify`.  
-> * No fake purchase buttons or non-functional payment dialogs are presented to users.  
-> * In-game earned tokens, achievements, and unlocked themes remain 100% functional.
+> **Google Play purchases are built in, and stay hidden until these steps are done.**
+> 1. In Play Console, set up a payments profile.
+> 2. Upload a build that contains the shop to Internal testing. Play Console needs it before it lets you create products.
+> 3. Create and activate two one-time products with exactly these IDs: `ad_free_2_months` (₹99) and `tokens_200` (₹50).
+> 4. Copy the app's licence key from Play Console (Monetise with Play > Monetisation setup > Licensing) into the Vercel project as the environment variable `GOOGLE_PLAY_LICENSE_KEY`, then redeploy.
+> 5. Add your testers' Gmail addresses under Settings > Licence testing, so their test purchases are free.
+> 6. Update the Data safety form as described in `GOOGLE_PLAY_DATA_SAFETY_REPORT.md`.
+>
+> The app sells only when `GET /api/billing/google-play/status` answers `{"ready": true}`. The server checks Google's signature on each purchase at `POST /api/billing/google-play/verify`.
+> The ad-free product must not be consumed by anything but the app: it stays owned for 2 months, which is how it comes back after a reinstall.
 
 ### AdMob Status
 > **AdMob not newly activated as part of this release unless already configured.**  

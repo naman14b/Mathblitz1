@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // Checks the daily gift and reminder rules: npx tsx scripts/check-daily-gift-and-reminders.ts
 import assert from "node:assert/strict";
-import { DAILY_GIFTS, isGiftReady, nextGiftIndex, openDailyGift } from "../src/game/dailyGift";
+import { DAILY_GIFTS, doubleDailyGift, giftToDouble, isGiftReady, nextGiftIndex, openDailyGift } from "../src/game/dailyGift";
 import { formatHour, planReminders } from "../src/game/reminderPlan";
 import { DEFAULT_PROFILE, LocalProfile } from "../src/game/types";
 
@@ -17,6 +17,15 @@ assert.equal(nextGiftIndex(player), 2, "a missed week continues with the next gi
 for (let day = 10; day <= 14; day++) player = openDailyGift(player, `2027-01-${day}`);
 assert.equal(player.tokens, 10 + DAILY_GIFTS.reduce((sum, tokens) => sum + tokens, 0));
 assert.equal(nextGiftIndex(player), 0, "the week starts again");
+
+// --- Doubling it with an ad ---
+assert.equal(giftToDouble(player, "2027-01-14"), DAILY_GIFTS[6], "the gift that was just opened");
+const doubled = doubleDailyGift(player, "2027-01-14");
+assert.equal(doubled.tokens, player.tokens + DAILY_GIFTS[6]);
+assert.equal(doubleDailyGift(doubled, "2027-01-14"), doubled, "once a day");
+assert.equal(giftToDouble(player, "2027-01-15"), 0, "not before the next gift is opened");
+assert.equal(giftToDouble(openDailyGift(doubled, "2027-01-15"), "2027-01-15"), DAILY_GIFTS[0]);
+assert.equal(giftToDouble(DEFAULT_PROFILE, "2027-01-15"), 0);
 
 // --- Reminders ---
 const noon = new Date(2026, 11, 30, 12);

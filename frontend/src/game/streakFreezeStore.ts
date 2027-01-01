@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { storage } from "@/src/utils/storage";
-import { coverMissedDay, FreezeState, mondayOf, UNUSED_FREEZE } from "./streakFreeze";
+import { coverMissedDay, FreezeState, lostStreakOf, mondayOf, noteLostStreak, rescueStreak, UNUSED_FREEZE } from "./streakFreeze";
 import type { LocalProfile } from "./types";
 
 const FREEZE_KEY = "funganit.streak_freeze.v1";
@@ -21,11 +21,23 @@ export async function loadStreakFreeze(): Promise<void> {
 
 /** Returns the same profile object when there is nothing to cover. */
 export function applyStreakFreeze(profile: LocalProfile): LocalProfile {
-  const covered = state && coverMissedDay(profile, state);
-  if (!covered) return profile;
-  update(covered.freeze);
-  void storage.setItem(FREEZE_KEY, covered.freeze);
-  return covered.profile;
+  if (!state) return profile;
+  const covered = coverMissedDay(profile, state);
+  const next = covered ? covered.freeze : noteLostStreak(profile, state);
+  if (next !== state) {
+    update(next);
+    void storage.setItem(FREEZE_KEY, next);
+  }
+  return covered ? covered.profile : profile;
+}
+
+/** Brings back today's lost streak. Returns the same profile object when there is none. */
+export function applyStreakRescue(profile: LocalProfile): LocalProfile {
+  const rescued = state && rescueStreak(profile, state);
+  if (!rescued) return profile;
+  update(rescued.freeze);
+  void storage.setItem(FREEZE_KEY, rescued.freeze);
+  return rescued.profile;
 }
 
 export function dismissFreezeMessage(): void {
@@ -50,4 +62,10 @@ export function useStreakFreeze(): { ready: boolean; unseenStreak: number | null
   const saved = useSyncExternalStore(subscribe, () => state, () => state);
   const current = saved ?? UNUSED_FREEZE;
   return { ready: current.usedWeek !== mondayOf(new Date()), unseenStreak: current.unseenStreak };
+}
+
+/** The streak an ad can bring back today, or null. */
+export function useLostStreak(): number | null {
+  const saved = useSyncExternalStore(subscribe, () => state, () => state);
+  return saved && lostStreakOf(saved);
 }

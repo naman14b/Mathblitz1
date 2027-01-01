@@ -24,7 +24,7 @@ FunGanit does **not** sell user personal data. It uses non-personalized ads, str
 |---|---|---|---|---|---|---|---|
 | **Personal Info** | Name (Player Nickname) | Yes | Yes (Leaderboards) | App functionality, Personalization | Optional (Guest default supported) | Yes (HTTPS) | Stored |
 | **Personal Info** | Email address | Yes (Admin only) | No | Account management, Admin OTP login | Required for Admin only | Yes (HTTPS) | Stored (Hashed OTP pepper) |
-| **Financial Info** | Payment / Financial Information | **NO** | **NO** | None (Direct UPI removed; Google Play Billing prepared for future server verification) | N/A | N/A | Not Collected |
+| **Financial Info** | Purchase history | **Yes** (from version 1.2.0) | No | App functionality, Fraud prevention | Optional (only when something is bought) | Yes (HTTPS) | Stored |
 | **App Activity** | App interactions & gameplay progress | Yes | No (Except public leaderboard rank/score) | Game progression (XP, stars, level completion, streak) | Required for core gameplay | Yes (HTTPS) | Stored |
 | **App Info & Performance** | Crash logs & Diagnostics | Yes (Standard OS / AdMob) | Yes (Google AdMob) | Analytics, fraud prevention, crash diagnostics | Required | Yes (HTTPS) | Managed by Google Play Services |
 | **Device or other IDs** | Device or advertising identifiers (GAID) | Yes (Via Google Mobile Ads SDK) | Yes (Google AdMob) | Advertising, fraud prevention | Required for ad serving | Yes (HTTPS) | Managed by Google Play Services |
@@ -49,9 +49,9 @@ FunGanit does **not** sell user personal data. It uses non-personalized ads, str
 
 ### B. Financial Information
 
-- **Status:** **NOT COLLECTED.**
-- Direct UPI QR payments and manual transaction reference (UTR) verification have been removed.
-- Future Google Play Billing transactions will be processed directly through Google Play's certified billing system without the app handling raw payment credentials.
+- **Purchase history: COLLECTED** from the first version with the shop. The server stores the product ID, Google Play's purchase token and order number, and the random player ID, to verify the purchase and stop it being used twice.
+- **Payment details: NOT COLLECTED.** Google Play handles the payment. The app never sees card, UPI or bank details.
+- The year of birth asked for before a purchase is checked on the phone. It is not stored or sent.
 
 ### C. App Activity & Game Progression
 
@@ -96,8 +96,12 @@ When filling out the **Data safety** form in the Play Console, select the follow
    - Is this data required or optional? **Optional**
    - Why is this data collected? **App functionality, Personalization**
 
-2. **Financial info -> Any financial data:**
-   - Collected? **No**
+2. **Financial info -> Purchase history:**
+   - Collected? **Yes**
+   - Shared? **No**
+   - Is this data processed ephemerally? **No**
+   - Is this data required or optional? **Optional**
+   - Why is this data collected? **App functionality, Fraud prevention, security, and compliance**
 
 3. **App activity -> App interactions:**
    - Collected? **Yes**
