@@ -1,17 +1,30 @@
 // What the shop sells. The IDs must match the products in Play Console and backend/billing/routes.py.
 
-export const AD_FREE_ID = "ad_free_2_months";
-export const TOKEN_PACK_ID = "tokens_200";
-export const TOKEN_PACK_TOKENS = 200;
-export const PRODUCT_IDS = [AD_FREE_ID, TOKEN_PACK_ID];
+export type Product =
+  | { kind: "ad-free"; months: number }
+  | { kind: "tokens"; tokens: number }
+  /** Once per player: tokens and an outfit that isn't sold for tokens. */
+  | { kind: "starter"; tokens: number }
+  | { kind: "report" };
 
-const AD_FREE_MONTHS = 2;
+export const STARTER_ID = "starter_pack";
+export const REPORT_ID = "parent_report";
+
+export const PRODUCTS: Record<string, Product> = {
+  ad_free_2_months: { kind: "ad-free", months: 2 },
+  ad_free_1_year: { kind: "ad-free", months: 12 },
+  tokens_200: { kind: "tokens", tokens: 200 },
+  tokens_500: { kind: "tokens", tokens: 500 },
+  [STARTER_ID]: { kind: "starter", tokens: 100 },
+  [REPORT_ID]: { kind: "report" },
+};
+export const PRODUCT_IDS = Object.keys(PRODUCTS);
 
 /** When ad-free time bought at this moment ends, in milliseconds. */
-export function adFreeEnd(boughtAt: number): number {
+export function adFreeEnd(boughtAt: number, months: number): number {
   const bought = new Date(boughtAt);
   const end = new Date(boughtAt);
-  end.setMonth(end.getMonth() + AD_FREE_MONTHS);
+  end.setMonth(end.getMonth() + months);
   // 31 December + 2 months would roll over into March, so stop at the end of February
   if (end.getDate() !== bought.getDate()) end.setDate(0);
   return end.getTime();

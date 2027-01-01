@@ -30,9 +30,11 @@ type SettingsProps = {
   onChangeAvatar: (avatar: AvatarId) => Promise<void>;
   /** Missing when nothing can be bought, such as on the website. */
   onShop?: () => void;
+  /** Missing until the parent report has been bought. */
+  onReport?: () => void;
 };
 
-export function Settings({ profile, onSave, onSetReminder, onBack, onAge, onReset, onChangeAvatar, onShop }: SettingsProps) {
+export function Settings({ profile, onSave, onSetReminder, onBack, onAge, onReset, onChangeAvatar, onShop, onReport }: SettingsProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -60,18 +62,13 @@ export function Settings({ profile, onSave, onSetReminder, onBack, onAge, onRese
           <ScreenTitle eyebrow="Make it yours" title="Your preferences" subtitle="Small changes, a smoother blitz." />
         </View>
 
-        {onShop && (
+        {(onShop || onReport) && (
           <>
-            <Text style={styles.section}>SHOP</Text>
+            <Text style={styles.section}>FOR PARENTS</Text>
             <View style={[styles.card, styles.shopCard]}>
-              <Pressable testID="settings-shop" accessibilityRole="button" onPress={onShop} style={styles.settingRow}>
-                <Ionicons name="bag-handle-outline" size={21} color={colors.brandPrimary} />
-                <View style={styles.settingCopy}>
-                  <Text style={styles.optionTitle}>Shop</Text>
-                  <Text style={styles.optionSub}>Play without ads, or get more tokens</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-              </Pressable>
+              {onReport && <LinkRow testID="settings-report" icon="stats-chart-outline" title="Parent report" subtitle="The last 7 days of practice" onPress={onReport} />}
+              {onShop && onReport && <View style={styles.divider} />}
+              {onShop && <LinkRow testID="settings-shop" icon="bag-handle-outline" title="Shop" subtitle="Play without ads, tokens and more" onPress={onShop} />}
             </View>
           </>
         )}
@@ -486,6 +483,21 @@ function AvatarPickerItem({ avatar, selected, onPress }: { avatar: (typeof AVATA
       <Text style={[styles.pickerLabel, selected && { color: colors.brandPrimary, fontWeight: "900" }]}>
         {avatar.label}
       </Text>
+    </Pressable>
+  );
+}
+
+function LinkRow({ testID, icon, title, subtitle, onPress }: { testID: string; icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={styles.settingRow}>
+      <Ionicons name={icon} size={21} color={colors.brandPrimary} />
+      <View style={styles.settingCopy}>
+        <Text style={styles.optionTitle}>{title}</Text>
+        <Text style={styles.optionSub}>{subtitle}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>
   );
 }

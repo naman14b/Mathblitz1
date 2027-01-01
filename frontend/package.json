@@ -17,6 +17,7 @@
     "check-extras": "tsx ./scripts/check-extras.ts",
     "check-kingdom": "tsx ./scripts/check-kingdom.ts",
     "check-shop": "tsx ./scripts/check-shop.ts",
+    "check-report": "tsx ./scripts/check-report.ts",
     "lint": "expo lint"
   },
   "dependencies": {

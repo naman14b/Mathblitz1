@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { BACKEND_URL } from "@/src/api/backend";
+import { giveOutfit } from "@/src/game/collectionStore";
+import { STARTER_OUTFIT } from "@/src/game/pet";
 import { getPlayerId } from "@/src/game/playerId";
 import { storage } from "@/src/utils/storage";
 import { setAdFreeUntil } from "./adFree";
@@ -49,13 +51,18 @@ const shop = createShop({
   verify,
   load: async () => {
     const saved = await storage.getItem<Partial<SavedShop> | null>(SHOP_KEY, null);
-    return { adFreeUntil: Number(saved?.adFreeUntil) || 0, givenTokens: Array.isArray(saved?.givenTokens) ? saved.givenTokens : [] };
+    return {
+      adFreeUntil: Number(saved?.adFreeUntil) || 0,
+      givenTokens: Array.isArray(saved?.givenTokens) ? saved.givenTokens : [],
+      owned: Array.isArray(saved?.owned) ? saved.owned : [],
+    };
   },
   save: async (saved) => {
     await storage.setItem(SHOP_KEY, saved);
   },
   setAdFreeUntil,
   grantTokens: (amount) => giveTokens(amount),
+  giveStarterOutfit: () => giveOutfit(STARTER_OUTFIT),
 });
 
 export const buyProduct = shop.buy;

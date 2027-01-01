@@ -40,6 +40,8 @@ import { requestReminderPermission, syncReminders } from "@/src/services/reminde
 import { MathBossScreen } from "@/src/screens/MathBoss";
 import { FriendChallenge } from "@/src/screens/FriendChallenge";
 import { PetScreen } from "@/src/screens/PetScreen";
+import { ParentReport } from "@/src/screens/ParentReport";
+import { REPORT_ID } from "@/src/game/shopRules";
 import { Shop } from "@/src/screens/Shop";
 import { useShop, useShopConnection } from "@/src/services/shopStore";
 import { StickerAlbum } from "@/src/screens/StickerAlbum";
@@ -86,6 +88,7 @@ type Screen =
   | "pet"
   | "stickers"
   | "shop"
+  | "parent-report"
   | "ai-coach"
   | "journey-map"
   | "journey-play";
@@ -203,6 +206,7 @@ const BACK_TARGETS: Partial<Record<Screen, Screen>> = {
   pet: "home",
   stickers: "home",
   shop: "home",
+  "parent-report": "home",
 };
 
 const GAME_SCREENS = new Set<Screen>([
@@ -959,7 +963,8 @@ function AppShell({
   weekend, openWeekendBoss, finishWeekendBoss, finishFriendChallenge, spendTokens, changeAvatar, setChallengeRapidFire,
 }: AppShellProps) {
   const { isNight } = useTheme();
-  const canShop = Object.keys(useShop().prices).length > 0;
+  const shop = useShop();
+  const canShop = Object.keys(shop.prices).length > 0;
   // While a friend game is played or a code is typed
   const [friendFullScreen, setFriendFullScreen] = useState(false);
   const showNavBar =
@@ -1430,7 +1435,11 @@ function AppShell({
     }
 
     if (screen === "shop") {
-      return <Shop tokens={profile.tokens} onBack={() => setScreen("home")} />;
+      return <Shop tokens={profile.tokens} onBack={() => setScreen("home")} onOpenReport={() => setScreen("parent-report")} />;
+    }
+
+    if (screen === "parent-report") {
+      return <ParentReport name={profile.playerName || "Your child"} onBack={() => setScreen("home")} />;
     }
 
     if (screen === "results" && result) {
@@ -1461,6 +1470,7 @@ function AppShell({
           onReset={reset}
           onChangeAvatar={changeAvatar}
           onShop={canShop ? () => setScreen("shop") : undefined}
+          onReport={shop.owned.includes(REPORT_ID) ? () => setScreen("parent-report") : undefined}
         />
       );
     }

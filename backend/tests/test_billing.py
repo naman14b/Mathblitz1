@@ -142,15 +142,17 @@ def test_status_follows_the_licence_key(billing_client, monkeypatch, signing_key
         assert billing_client.get(url).json() == {"ready": False}
 
 
-def test_token_pack_goes_to_one_player(billing_client, signing_key):
-    assert verify(billing_client, signed_request(signing_key)) == (True, "verified")
-    assert verify(billing_client, signed_request(signing_key)) == (True, "verified")
-    assert verify(billing_client, signed_request(signing_key, player="player_2")) == (False, "used")
+@pytest.mark.parametrize("product", ["tokens_200", "tokens_500", "starter_pack"])
+def test_tokens_go_to_one_player(billing_client, signing_key, product):
+    assert verify(billing_client, signed_request(signing_key, product=product)) == (True, "verified")
+    assert verify(billing_client, signed_request(signing_key, product=product)) == (True, "verified")
+    assert verify(billing_client, signed_request(signing_key, product=product, player="player_2")) == (False, "used")
 
 
-def test_ad_free_survives_a_reinstall(billing_client, signing_key):
-    assert verify(billing_client, signed_request(signing_key, product="ad_free_2_months")) == (True, "verified")
-    assert verify(billing_client, signed_request(signing_key, product="ad_free_2_months", player="player_2")) == (True, "verified")
+@pytest.mark.parametrize("product", ["ad_free_2_months", "ad_free_1_year", "parent_report"])
+def test_other_purchases_survive_a_reinstall(billing_client, signing_key, product):
+    assert verify(billing_client, signed_request(signing_key, product=product)) == (True, "verified")
+    assert verify(billing_client, signed_request(signing_key, product=product, player="player_2")) == (True, "verified")
 
 
 def test_refuses_what_google_did_not_sign(mock_billing_db, billing_client, signing_key):

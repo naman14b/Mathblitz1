@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { storage } from "@/src/utils/storage";
 import { localDateString } from "@/src/utils/dates";
 import { friendGameKey, FriendGame, FriendResult } from "./friendChallenge";
+import { logGame } from "./practiceLog";
 import { buyOutfit, NEW_PET, OutfitId, PetKind, petLevel, PetState, petXpFor, PlayKind, toggleOutfit } from "./pet";
 import { earnSticker, EMPTY_ALBUM, isPagePrizeReady, STICKER_PAGE_TOKENS, STICKER_PAGES, StickerAlbum } from "./stickers";
 import { WEEKEND_BOSS_TOKENS } from "./weekendEvent";
@@ -46,6 +47,8 @@ export async function loadCollection(): Promise<void> {
 
 /** Counts a finished round: it can earn a sticker, and the pet grows. */
 export async function recordPlay(play: PlayKind): Promise<void> {
+  // The other games are counted when their answers are saved
+  if (play === "sudoku" || play === "puzzle") logGame();
   await loadCollection();
   const { album, pet } = state;
   update({
@@ -78,6 +81,12 @@ export function markPetSeen(): void {
 
 export function addOutfit(id: OutfitId): void {
   update({ pet: buyOutfit(state.pet, id) });
+}
+
+/** Adds an outfit from the shop, and puts it on. Does nothing if the pet has it. */
+export async function giveOutfit(id: OutfitId): Promise<void> {
+  await loadCollection();
+  if (!state.pet.owned.includes(id)) addOutfit(id);
 }
 
 export function wearOutfit(id: OutfitId): void {

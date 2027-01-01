@@ -27,8 +27,16 @@ router = APIRouter(prefix="/api/billing", tags=["billing"])
 
 PACKAGE_NAME = "com.funganit.app"
 # Must match PRODUCTS in frontend/src/game/shopRules.ts and the products in Play Console
-AD_FREE = "ad_free_2_months"
-PRODUCTS = {AD_FREE: "ad_free", "tokens_200": "token_pack"}
+PRODUCTS = {
+    "ad_free_2_months": "ad_free",
+    "ad_free_1_year": "ad_free",
+    "tokens_200": "token_pack",
+    "tokens_500": "token_pack",
+    "starter_pack": "starter_pack",
+    "parent_report": "parent_report",
+}
+# These carry on after a reinstall. Anything with tokens pays out only once.
+RESTORABLE = {"ad_free", "parent_report"}
 PURCHASED = 0
 
 
@@ -106,9 +114,9 @@ async def verify_google_play_purchase_endpoint(
     def answer_recorded(existing: GooglePlayPurchase) -> Dict[str, Any]:
         if existing.player_id == req.player_id and existing.product_id == req.product_id:
             return answer(existing.purchase_state, "Purchase token already recorded in system.", existing.purchase_state == "verified")
-        # After a reinstall the player has a new ID, and the ad-free time they paid for still counts
-        if req.product_id == AD_FREE and existing.product_id == AD_FREE:
-            return answer("verified", "Ad-free time restored.", True)
+        # After a reinstall the player has a new ID, and what they paid for still counts
+        if existing.product_id == req.product_id and PRODUCTS.get(req.product_id) in RESTORABLE:
+            return answer("verified", "Purchase restored.", True)
         return answer("used", "This purchase has already been given to a player.")
 
     existing = await find_recorded()

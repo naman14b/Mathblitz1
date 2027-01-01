@@ -9,9 +9,12 @@ export const PETS: { kind: PetKind; name: string }[] = [
   { kind: "dragon", name: "Zippy the Dragon" },
 ];
 
-export type OutfitId = "party-hat" | "cap" | "wizard-hat" | "crown" | "glasses" | "sunglasses" | "bow-tie" | "scarf" | "medal";
+export type OutfitId = "party-hat" | "cap" | "wizard-hat" | "crown" | "glasses" | "sunglasses" | "bow-tie" | "scarf" | "medal" | "headphones";
 
 export type Outfit = { id: OutfitId; name: string; slot: OutfitSlot; price: number };
+
+/** Comes with the shop's starter pack, and can't be bought with tokens. */
+export const STARTER_OUTFIT: OutfitId = "headphones";
 
 export const OUTFITS: Outfit[] = [
   { id: "party-hat", name: "Party Hat", slot: "head", price: 20 },
@@ -23,6 +26,7 @@ export const OUTFITS: Outfit[] = [
   { id: "wizard-hat", name: "Wizard Hat", slot: "head", price: 60 },
   { id: "medal", name: "Gold Medal", slot: "neck", price: 80 },
   { id: "crown", name: "Royal Crown", slot: "head", price: 120 },
+  { id: STARTER_OUTFIT, name: "Star Headphones", slot: "head", price: 0 },
 ];
 
 export type PetState = {
